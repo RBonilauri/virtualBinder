@@ -1,6 +1,6 @@
 # virtualBinder — design
 
-Date : 2026-12-03 · Statut : brouillon à valider par Pickles
+Date : 2026-12-03 · Statut : validé par Pickles (2026-12-03)
 
 ## 1. Intention
 
@@ -16,7 +16,7 @@ Utilisateurs au départ : Pickles (Android) et son amie (iPhone), puis quelques 
 ## 2. Objectifs / non-objectifs / anti-objectifs
 
 **Objectifs**
-- Catalogue commun contenant **toutes les cartes** (FR, EN, JA), mis à jour automatiquement à chaque sortie ; chaque carte porte son illustrateur.
+- Catalogue commun contenant **toutes les cartes** (FR, EN, JA, ID, TH), mis à jour automatiquement à chaque sortie ; chaque carte porte son illustrateur.
 - Ajout de cartes hors catalogue (éditions exotiques) dans ce même catalogue commun.
 - Collection personnelle : quantité, état, langue, variante, sous-collection, notes.
 - Prix approximatif (Cardmarket, EUR) par carte, rafraîchi chaque jour.
@@ -60,7 +60,7 @@ C a été écarté par Pickles (« je veux une base avec toutes les cartes »). 
 
 - **App** : Flutter, une seule base de code → build web (iPhone + PC) et APK Android.
 - **Backend** : Supabase (Postgres, Auth, Storage, RLS).
-- **Catalogue** : copie complète de TCGdex dans notre base, langues **fr, en, ja** pour commencer ; une même carte dans deux langues = deux entrées distinctes.
+- **Catalogue** : copie complète de TCGdex dans notre base, langues **fr, en, ja, id, th** ; une même carte dans deux langues = deux entrées distinctes.
 - **Éditions exotiques** : ajoutées à la main dans le catalogue commun, visibles par tous les membres, avec mention de qui l'a ajoutée.
 - **Synchro** : tâche GitHub Actions planifiée chaque nuit : nouvelles extensions/cartes + prix. Elle garde aussi le projet Supabase actif.
 - **Comptes** : chacun a son compte et sa collection ; les membres peuvent regarder les collections des autres.
@@ -75,6 +75,8 @@ cards           id (uuid), tcgdex_id (nullable), lang, set_id, local_id (n° dan
                 cm_price_trend, cm_price_avg30, price_updated_at,
                 source ('tcgdex'|'custom'), created_by (nullable), notes
                 unique(tcgdex_id, lang)
+artworks        id, illustrator, label           -- une illustration, toutes langues confondues
+card_artwork    card_id → artwork_id, link_source ('auto'|'manual')
 profiles        id (= auth user), pseudo, avatar_url
 collections     id, owner_id, name, parent_id (nullable → sous-collections), position
 items           id, owner_id, card_id, collection_id (nullable), quantity,
@@ -86,6 +88,7 @@ list_entries    list_id, card_id, quantity, condition_min?, note
 ```
 
 - « Cartes perso » : `source = 'custom'`, set éventuellement custom (ex. « Topsun 1997 »), prix saisi à la main dans `cm_price_trend` (ou champ `manual_price`).
+- **Illustrations** : les cartes FR et EN d'une même carte internationale partagent le même `tcgdex_id` → regroupées automatiquement sous une illustration. Les cartes JA/ID/TH ont des identifiants différents : la synchro propose un rattachement automatique quand illustrateur + n° Pokédex + catégorie désignent une seule illustration internationale ; sinon la carte reste seule. Un écran admin permet de lier / délier à la main (ex. carte holo en JA mais pas en occident → déliée, donc comptée à part).
 - Le prix d'une carte JA est souvent absent : afficher « — » plutôt qu'un faux prix.
 
 ## 7. Écrans (v1)
@@ -96,7 +99,7 @@ list_entries    list_id, card_id, quantity, condition_min?, note
 4. **Ajouter une carte perso** : formulaire (nom, artiste, set/édition, langue, n°, rareté, photo, prix manuel).
 5. **Listes** : créer, ajouter des cartes, partager (lecture seule / à plusieurs).
 6. **Membres** : liste des membres → consulter leur collection et leurs listes visibles.
-7. **Stats** : valeur totale, nombre de cartes, par rareté (ex. combien d'UR), par état, par langue, par set ; **avancement par artiste** (possédées / total catalogue pour cet illustrateur, dans les langues choisies).
+7. **Stats** : valeur totale, nombre de cartes, par rareté (ex. combien d'UR), par état, par langue, par set ; **avancement par artiste** compté par illustration : posséder une carte dans une langue coche l'illustration pour toutes les langues qui y sont rattachées.
 8. **Réglages** : profil, langue d'affichage du catalogue, déconnexion.
 
 ## 8. Synchro catalogue
@@ -122,10 +125,13 @@ list_entries    list_id, card_id, quantity, condition_min?, note
 - **Cartes perso** : modifiables par leur créateur et par Pickles (admin).
 - **Photos** : compressées (~200 Ko) avant envoi, soit environ 5 000 photos dans le 1 Go gratuit.
 
-## 11. Questions ouvertes
+## 11. Réponses de Pickles
 
-1. Avancement par artiste : une illustration possédée en FR compte-t-elle aussi pour sa version EN/JA (« j'ai cette illustration ») ou chaque langue compte-t-elle séparément ?
-2. Ajouter l'indonésien (et le thaï) au catalogue ? TCGdex les couvre, ce qui inclurait une partie des promos indonésiennes.
+1. Avancement par artiste : une illustration possédée dans une langue compte pour les autres langues, sauf différence majeure entre versions (ex. holo en JA, pas en occident) → modèle `artworks` ci-dessus.
+2. Indonésien et thaï ajoutés au catalogue.
+3. Toutes les décisions de la section 10 validées.
+
+**Limite connue** : le rattachement automatique JA/ID/TH ↔ international ne sera pas parfait ; les cas ambigus restent séparés jusqu'à correction manuelle.
 
 ## 12. Laissé au constructeur
 
