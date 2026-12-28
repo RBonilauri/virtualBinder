@@ -47,7 +47,8 @@ jobs:
             echo "ANDROID_KEY_PASSWORD=$PASSWORD"
           } >> "$GITHUB_ENV"
       - name: Version
-        run: echo "APP_VERSION=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)" >> "$GITHUB_ENV"
+        run: |
+          echo "APP_VERSION=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)" >> "$GITHUB_ENV"
       # arm64 seul : tous les téléphones récents, et un fichier trois fois plus léger.
       - name: APK
         run: >
