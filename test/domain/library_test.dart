@@ -1,0 +1,70 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/text.dart';
+
+void main() {
+  const a = Binder(id: 'a', personId: 'moi', name: 'A');
+  const b = Binder(id: 'b', personId: 'moi', name: 'B', illustrator: 'Tomokazu Komiya');
+  final library = Library.empty()
+      .putPerson(const Person(id: 'x', name: 'X'))
+      .putBinder(a)
+      .putBinder(b)
+      .putItem(const Item(id: '1', personId: 'moi', name: 'Une', binderIds: ['a', 'b'], price: 2, quantity: 2))
+      .putItem(const Item(id: '2', personId: 'moi', name: 'Deux', binderIds: ['a'], status: Status.basket, price: 9));
+
+  test('aller-retour JSON complet', () {
+    final json = jsonEncode(library.toJson());
+    expect(jsonEncode(Library.fromJson(jsonDecode(json)).toJson()), json);
+  });
+
+  test('refuse un autre fichier, une version future ou un fichier abîmé', () {
+    for (final bad in <Object?>[
+      null,
+      <Object>[],
+      <String, dynamic>{'app': 'autre'},
+      <String, dynamic>{'app': 'virtualbinder', 'format': 99},
+      <String, dynamic>{'app': 'virtualbinder', 'format': 1},
+      <String, dynamic>{
+        'app': 'virtualbinder',
+        'format': 1,
+        'people': <Object>[],
+        'binders': <Object>[],
+        'items': <Object>[],
+      },
+    ]) {
+      expect(() => Library.fromJson(bad), throwsFormatException);
+    }
+  });
+
+  test('le panier ne compte ni comme possédé ni comme dépensé', () {
+    final tally = Tally.of(library.itemsIn('a'));
+    expect((tally.owned, tally.total, tally.spent), (1, 2, 4.0));
+  });
+
+  test('supprimer un classeur garde les cartes', () {
+    final next = library.removeBinder('a');
+    expect(next.items.length, 2);
+    expect(next.item('1')!.binderIds, ['b']);
+    expect(next.item('2')!.binderIds, isEmpty);
+  });
+
+  test('donner un classeur emporte les cartes qui ne sont que dedans', () {
+    final next = library.giveBinder('a', 'x');
+    expect(next.binder('a')!.personId, 'x');
+    expect(next.item('1')!.personId, 'moi');
+    expect(next.item('2')!.personId, 'x');
+  });
+
+  test('texte, numéros et prix', () {
+    expect(fold('Épée et Bouclier : L’Appel'), 'epee et bouclier l appel');
+    expect(fold('ポケモンカード★VS'), 'ポケモンカード vs');
+    expect((foldNumber('044'), foldNumber('GG19'), foldNumber('SV038'), foldNumber('00')), ('44', 'gg19', 'sv38', '0'));
+    expect(
+      (euros(2876), euros(0.45), euros(1234567)),
+      ('2\u202F876\u00A0€', '0,45\u00A0€', '1\u202F234\u202F567\u00A0€'),
+    );
+    expect((parsePrice('12,50 €'), parsePrice(''), parsePrice('-3'), parsePrice('abc')), (12.5, null, null, null));
+  });
+}

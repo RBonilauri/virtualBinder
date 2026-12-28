@@ -1,0 +1,80 @@
+name: apk
+
+on:
+  push:
+    branches: [main, v1]
+    paths-ignore: ["tool/catalogue/**", "docs/**", "*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          cache: true
+      - run: flutter pub get
+      - run: dart format --set-exit-if-changed lib test
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - name: Clé de signature
+        if: env.KEYSTORE != ''
+        env:
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/cle.jks"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/cle.jks"
+            echo "ANDROID_KEYSTORE_PASSWORD=$PASSWORD"
+            echo "ANDROID_KEYSTORE_ALIAS=$ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Version
+        run: echo "APP_VERSION=$(sed -nE 's/^version: ([0-9.]+).*/\1/p' pubspec.yaml)" >> "$GITHUB_ENV"
+      # arm64 seul : tous les téléphones récents, et un fichier trois fois plus léger.
+      - name: APK
+        run: >
+          flutter build apk --release
+          --target-platform android-arm64
+          --build-name=$APP_VERSION
+          --build-number=${{ github.run_number }}
+          --dart-define=BUILD_NUMBER=${{ github.run_number }}
+          --dart-define=VERSION_NAME=$APP_VERSION
+      - run: cp build/app/outputs/flutter-apk/app-release.apk virtualbinder.apk
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: virtualbinder-apk
+          path: virtualbinder.apk
+          retention-days: 3
+      # Seulement avec la clé fixe : sinon Android refuserait de l'installer
+      # par-dessus la version précédente.
+      - name: Publier la version
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "::warning::Clé de signature absente : version non publiée (docs/signature.md)."
+            exit 0
+          fi
+          gh release create "v$APP_VERSION-${{ github.run_number }}" virtualbinder.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+            --title "virtualBinder $APP_VERSION" --notes "Installe le fichier virtualbinder.apk sur ton téléphone Android."

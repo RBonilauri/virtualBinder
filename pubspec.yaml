@@ -1,0 +1,40 @@
+name: virtualbinder
+description: "Sa collection de cartes Pokémon, rangée dans des classeurs"
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ^3.50.0
+
+dependencies:
+  archive: ^4.8.3
+  cached_network_image: ^4.1.2
+  collection: ^1.19.1
+  crypto: ^3.0.8
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  http: ^1.7.0
+  image_picker: ^1.2.4
+  material_ui: ^1.14.0
+  open_filex: ^5.0.0
+  path_provider: ^2.1.7
+  share_plus: ^13.3.1
+  url_launcher: ^6.3.3
+  xml: ^7.4.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^11.1.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL-InstrumentSans.txt
+  fonts:
+    - family: InstrumentSans
+      fonts:
+        - asset: assets/fonts/InstrumentSans.ttf

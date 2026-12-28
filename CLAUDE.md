@@ -1,0 +1,26 @@
+# CLAUDE.md — virtualBinder
+
+Répondre à Pickles **en français, sans emoji**.
+
+App Android (Flutter) pour sa collection de cartes Pokémon, 0 € par mois, utilisable sans réseau. Style « sobre » choisi le 2026-12-28 : fond gris clair, encre, la couleur seulement sur les classeurs.
+
+## Règles
+
+- **Dépôt public** : jamais son tableur, sa collection, un prénom d'ami ni un secret. Les essais avec ses vraies données vont dans `test/zz_*`, ignoré par git.
+- La collection est un fichier JSON sur le téléphone (`AppFiles`). Toute modification passe par `LibraryNotifier`. Ne jamais remplacer une collection illisible par une vide. Changer le format = augmenter `Library.format` et savoir lire l'ancien.
+- Prix et provenance sont séparés. Un prix absent s'affiche comme non noté, jamais 0.
+- Reconnaissance des cartes (`Catalog.match`) : dans le doute, aucune carte plutôt qu'une mauvaise.
+- Prix Cardmarket : seulement pour les versions normale, reverse et holo.
+- Import : R = à lui, L et Y = les deux autres personnes, PANIER = au panier, LISTE = cherchée, le reste = manquante.
+- `material_ui` remplace `package:flutter/material.dart` : ne pas mélanger.
+- Cartes de l'app Pocket (série `tcgp`) exclues.
+
+## Pas encore fait
+
+Voir la collection des amis à distance. Il faut un projet Supabase, et les deux places gratuites sont prises (pickles_v1, majungle). Ne pas utiliser ces deux projets.
+
+## Commandes
+
+- `flutter analyze`, `flutter test`
+- `python -m unittest test_build` dans `tool/catalogue`
+- Livrer : monter `version:` dans `pubspec.yaml`, fusionner dans `main`. Voir `docs/signature.md`.

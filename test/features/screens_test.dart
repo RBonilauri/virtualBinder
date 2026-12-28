@@ -1,0 +1,189 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/features/add_screen.dart';
+import 'package:virtualbinder/features/artist_screen.dart';
+import 'package:virtualbinder/features/binder_screen.dart';
+import 'package:virtualbinder/features/card_screen.dart';
+import 'package:virtualbinder/features/options_screen.dart';
+import 'package:virtualbinder/features/stats_screen.dart';
+import 'package:virtualbinder/features/wanted_screen.dart';
+
+import 'harness.dart';
+
+Library sample() => const Library(
+  people: [
+    Person(id: 'moi', name: 'Moi'),
+    Person(id: 'x', name: 'Mon frère'),
+  ],
+  binders: [
+    Binder(id: 'a', personId: 'moi', name: 'Komiya', illustrator: 'Tomokazu Komiya'),
+    Binder(id: 'b', personId: 'moi', name: 'Lugulabre', color: 6),
+    Binder(id: 'c', personId: 'x', name: 'Turbo', color: 5),
+  ],
+  items: [
+    Item(
+      id: '1',
+      personId: 'moi',
+      name: 'Lugulabre',
+      binderIds: ['a', 'b'],
+      setName: 'XY Offensive Vapeur',
+      number: '50',
+      ref: 'STS 50',
+      catalogId: 'fr:xy11-50',
+      language: 'FR',
+      variant: 'Reverse',
+      condition: 'NM',
+      price: 0.45,
+    ),
+    Item(
+      id: '2',
+      personId: 'moi',
+      name: 'Lugulabre',
+      binderIds: ['a'],
+      status: Status.wanted,
+      setName: 'XY Offensive Vapeur',
+      number: '50',
+      ref: 'STS 50',
+      catalogId: 'fr:xy11-50',
+      note: 'Bonus',
+    ),
+    Item(id: '3', personId: 'moi', name: 'Lombre', binderIds: ['a'], status: Status.basket, price: 25),
+    Item(id: '4', personId: 'moi', name: 'Carte postale 2002', binderIds: ['a'], objectType: 'carte postale'),
+    Item(id: '5', personId: 'x', name: 'Rattatac', binderIds: ['c'], price: 2.5),
+  ],
+);
+
+void main() {
+  setUpAll(loadFonts);
+
+  testWidgets('étagère vide : on propose d’importer', (tester) async {
+    await open(tester, Library.empty());
+    expect(find.text('Importer mon tableur'), findsOneWidget);
+    expect(find.text('Ajouter une carte'), findsNothing);
+  });
+
+  testWidgets('chacun sa collection et ses comptes', (tester) async {
+    await open(tester, sample());
+    expect(find.text('Komiya'), findsOneWidget);
+    expect(find.text('1\nsur 3'), findsOneWidget);
+    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    await tapOn(tester, find.text('Mon frère'));
+    expect(find.text('Komiya'), findsNothing);
+    expect(find.text('Turbo'), findsOneWidget);
+    expect(find.text('2,50\u00A0€'), findsOneWidget);
+  });
+
+  testWidgets('filtrer ce qui manque dans un classeur', (tester) async {
+    await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
+    expect(find.text('Lombre'), findsOneWidget);
+    await tapOn(tester, find.text('Manquantes'));
+    expect(find.text('Lombre'), findsNothing);
+    expect(find.text('Cherchée'), findsOneWidget);
+  });
+
+  testWidgets('la fiche signale la version qui manque et la met au panier', (tester) async {
+    final app = await open(tester, sample(), home: const CardScreen(itemId: '1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Illustré par Tomokazu Komiya'), findsOneWidget);
+    expect(find.text('Rangée dans 2 classeurs'), findsOneWidget);
+    expect(find.text('La version normale te manque encore'), findsOneWidget);
+    await tapOn(tester, find.widgetWithText(FilledButton, 'Au panier'));
+    expect(app.read(libraryProvider).item('2')!.status, Status.basket);
+  });
+
+  testWidgets('ajouter une carte attendue remplit sa pochette', (tester) async {
+    final app = await open(
+      tester,
+      sample(),
+      home: const AddScreen(personId: 'moi', binderId: 'b'),
+    );
+    await tester.enterText(find.byType(TextField), 'lugulabre 50');
+    await tester.pump(const Duration(milliseconds: 300));
+    // La carte de l'app Pocket ne sort pas.
+    expect(find.byType(CatalogRow), findsOneWidget);
+    await tapOn(tester, find.byType(CatalogRow));
+    await tapOn(tester, find.text('Un ami'));
+    await tester.enterText(find.widgetWithText(TextField, 'Son prénom'), 'Léa');
+    await tester.enterText(find.widgetWithText(TextField, 'Prix payé'), '3,20');
+    await tapOn(tester, find.text('Ranger dans le classeur'));
+    final library = app.read(libraryProvider);
+    expect(library.items.length, 5);
+    final card = library.item('2')!;
+    expect((card.status, card.price, card.originLabel), (Status.owned, 3.2, 'Collec de Léa'));
+    expect(card.binderIds, ['a', 'b']);
+    expect((card.ref, card.note), ('STS 50', 'Bonus'));
+  });
+
+  testWidgets('un prix illisible n’est pas enregistré en silence', (tester) async {
+    final app = await open(tester, sample(), home: const AddScreen(personId: 'moi'));
+    await tapOn(tester, find.text('L’écrire à la main'));
+    await tapOn(tester, find.text('Ranger dans le classeur'));
+    expect(app.read(libraryProvider).items.length, 5);
+    await tester.enterText(find.widgetWithText(TextField, 'Nom'), 'Lamincard');
+    await tester.enterText(find.widgetWithText(TextField, 'Prix payé'), 'douze');
+    await tapOn(tester, find.text('Ranger dans le classeur'));
+    expect(app.read(libraryProvider).items.length, 5);
+    await tester.enterText(find.widgetWithText(TextField, 'Prix payé'), '12');
+    await tapOn(tester, find.text('Ranger dans le classeur'));
+    expect(app.read(libraryProvider).items.last.price, 12);
+  });
+
+  testWidgets('reçue, puis annulé', (tester) async {
+    final app = await open(tester, sample(), home: const WantedScreen(personId: 'moi'));
+    await tapOn(tester, find.text('Reçue'));
+    expect(app.read(libraryProvider).item('3')!.status, Status.owned);
+    await tapOn(tester, find.text('Annuler'));
+    expect(app.read(libraryProvider).item('3')!.status, Status.basket);
+  });
+
+  test('liste à envoyer', () {
+    expect(
+      listAsText('Je la cherche', [sample().item('2')!]),
+      'Je la cherche\n\n- Lugulabre (XY Offensive Vapeur 50) STS 50',
+    );
+  });
+
+  testWidgets('l’artiste compte par illustration et ajoute ce qui manque', (tester) async {
+    final app = await open(tester, sample(), home: const ArtistScreen(binderId: 'a'));
+    expect(find.text('1 illustration sur 3'), findsOneWidget);
+    await tapOn(tester, find.text('Ajouter 2 pochettes vides au classeur'));
+    final added = app.read(libraryProvider).items.skip(5);
+    expect(added.map((i) => (i.name, i.status)), [('Lampéroie', Status.missing), ('Celebi', Status.missing)]);
+    expect(find.textContaining('pochettes vides au classeur'), findsNothing);
+  });
+
+  testWidgets('on ne retire pas quelqu’un qui a des cartes', (tester) async {
+    final app = await open(tester, sample(), home: const OptionsScreen());
+    await tapOn(tester, find.text('Mon frère'));
+    await tapOn(tester, find.text('Retirer'));
+    expect(find.textContaining('Impossible tant'), findsOneWidget);
+    expect(app.read(libraryProvider).people.length, 2);
+  });
+
+  testWidgets('aucun débordement, même en très gros caractères', (tester) async {
+    final faults = <String>[];
+    for (final scale in [1.0, 2.0]) {
+      for (final size in [const Size(340, 640), const Size(390, 844), const Size(900, 700)]) {
+        for (final home in <Widget?>[
+          null,
+          const BinderScreen(binderId: 'a'),
+          const CardScreen(itemId: '1'),
+          const AddScreen(personId: 'moi'),
+          const WantedScreen(personId: 'moi'),
+          const StatsScreen(personId: 'moi'),
+          const ArtistScreen(binderId: 'a'),
+          const OptionsScreen(),
+        ]) {
+          await open(tester, sample(), home: home, size: size, textScale: scale);
+          await tester.pumpAndSettle();
+          final error = tester.takeException();
+          if (error != null) faults.add('$home $size $scale : $error');
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
+    }
+    expect(faults, isEmpty);
+  });
+}

@@ -1,0 +1,233 @@
+import 'dart:async';
+
+import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
+import 'package:virtualbinder/data/catalog_store.dart';
+import 'package:virtualbinder/data/files.dart';
+import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/domain/catalog.dart';
+import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/sheet_import.dart';
+
+/// Fournis par `main` une fois la collection lue.
+final filesProvider = Provider<AppFiles>((ref) => throw UnimplementedError());
+final initialLibraryProvider = Provider<Library>((ref) => throw UnimplementedError());
+
+final httpProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
+
+/// Vrai si la dernière écriture a échoué : l'écran d'accueil prévient.
+final saveFailedProvider = NotifierProvider<Flag, bool>(Flag.new);
+
+class Flag extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  // Une méthode se lit mieux ici qu'un accesseur.
+  // ignore: use_setters_to_change_properties
+  void set(bool value) => state = value;
+}
+
+final libraryProvider = NotifierProvider<LibraryNotifier, Library>(LibraryNotifier.new);
+
+/// Seul endroit où la collection change ; chaque geste est aussitôt enregistré.
+class LibraryNotifier extends Notifier<Library> {
+  AppFiles get _files => ref.read(filesProvider);
+
+  @override
+  Library build() => ref.read(initialLibraryProvider);
+
+  void _commit(Library next) {
+    state = next;
+    unawaited(
+      _files
+          .save(next)
+          .then((_) => ref.read(saveFailedProvider.notifier).set(false))
+          .catchError((Object _) => ref.read(saveFailedProvider.notifier).set(true)),
+    );
+  }
+
+  void putItem(Item item) => _commit(state.putItem(item));
+  void putBinder(Binder binder) => _commit(state.putBinder(binder));
+  void putPerson(Person person) => _commit(state.putPerson(person));
+  void removeBinder(String id) => _commit(state.removeBinder(id));
+  void giveBinder(String id, String personId) => _commit(state.giveBinder(id, personId));
+  void addItems(List<Item> items) => _commit(state.copyWith(items: [...state.items, ...items]));
+
+  Future<void> removeItem(String id) async {
+    _commit(state.removeItem(id));
+    await _files.setPhoto(id, null);
+  }
+
+  /// Une personne sans rien à elle peut partir ; le propriétaire du téléphone reste.
+  bool removePerson(String id) {
+    final used = state.binders.any((b) => b.personId == id) || state.items.any((i) => i.personId == id);
+    if (used || state.people.first.id == id) return false;
+    _commit(state.copyWith(people: state.people.where((p) => p.id != id).toList()));
+    return true;
+  }
+
+  /// Remplace tout, en gardant de quoi revenir en arrière.
+  Future<void> replace(Library next, {Map<String, Uint8List> photos = const {}}) async {
+    await _files.keepUndo(state);
+    await _files.writePhotos(photos);
+    _commit(next);
+  }
+
+  Future<void> undoReplace() async {
+    _commit(await _files.readUndo());
+    await _files.dropUndo();
+  }
+
+  /// Relie au catalogue les cartes qui ne le sont pas encore. Rend combien.
+  int link(Catalog catalog) {
+    var found = 0;
+    final items = [
+      for (final item in state.items)
+        if (item.catalogId == null) _linked(item, catalog, () => found++) else item,
+    ];
+    final binders = [for (final b in state.binders) _withIllustrator(b, items, catalog)];
+    if (found > 0) _commit(state.copyWith(items: items, binders: binders));
+    return found;
+  }
+
+  Item _linked(Item item, Catalog catalog, void Function() onFound) {
+    final card = catalog.match(item);
+    if (card == null) return item;
+    onFound();
+    return item.copyWith(catalogId: () => card.key);
+  }
+
+  /// Un classeur dont presque toutes les cartes ont le même illustrateur est le sien.
+  Binder _withIllustrator(Binder binder, List<Item> items, Catalog catalog) {
+    if (binder.illustrator != null) return binder;
+    final names = [
+      for (final i in items)
+        if (i.binderIds.contains(binder.id)) ?catalog.illustratorOf(i.catalogId),
+    ];
+    if (names.length < 5) return binder;
+    final best = groupBy(names, (n) => n).entries.sortedBy<num>((e) => -e.value.length).first;
+    return best.value.length / names.length < 0.9 ? binder : binder.copyWith(illustrator: () => best.key);
+  }
+}
+
+/// La personne dont on regarde l'étagère.
+final currentPersonProvider = NotifierProvider<CurrentPerson, String>(CurrentPerson.new);
+
+class CurrentPerson extends Notifier<String> {
+  @override
+  String build() => ref.read(libraryProvider).people.first.id;
+
+  // Même raison.
+  // ignore: use_setters_to_change_properties
+  void show(String id) => state = id;
+}
+
+final catalogStoreProvider = Provider((ref) => CatalogStore(ref.watch(filesProvider).catalog, ref.watch(httpProvider)));
+
+typedef CatalogState = ({Catalog catalog, bool busy, bool failed, DateTime? updated});
+
+final catalogStateProvider = NotifierProvider<CatalogNotifier, CatalogState>(CatalogNotifier.new);
+final catalogProvider = Provider((ref) => ref.watch(catalogStateProvider.select((s) => s.catalog)));
+
+class CatalogNotifier extends Notifier<CatalogState> {
+  CatalogStore get _store => ref.read(catalogStoreProvider);
+
+  @override
+  CatalogState build() => (catalog: Catalog.empty, busy: false, failed: false, updated: null);
+
+  /// À l'ouverture : d'abord ce qui est sur le téléphone, puis le réseau si ça date.
+  Future<void> start() async {
+    state = (catalog: state.catalog, busy: true, failed: false, updated: null);
+    final catalog = await _store.load();
+    final updated = _store.updated;
+    state = (catalog: catalog, busy: false, failed: false, updated: updated);
+    if (!catalog.isEmpty) ref.read(libraryProvider.notifier).link(catalog);
+    final old = updated == null || DateTime.now().difference(updated) > const Duration(days: 3);
+    if (catalog.isEmpty || old) await refresh();
+  }
+
+  Future<void> refresh() async {
+    if (state.busy) return;
+    state = (catalog: state.catalog, busy: true, failed: false, updated: state.updated);
+    try {
+      final changed = await _store.refresh();
+      final catalog = changed || state.catalog.isEmpty ? await _store.load() : state.catalog;
+      state = (catalog: catalog, busy: false, failed: false, updated: _store.updated);
+      if (changed) ref.read(libraryProvider.notifier).link(catalog);
+    } on Exception {
+      state = (catalog: state.catalog, busy: false, failed: true, updated: state.updated);
+    }
+  }
+}
+
+final priceStoreProvider = Provider((ref) => PriceStore(ref.watch(filesProvider).prices, ref.watch(httpProvider)));
+
+typedef PriceState = ({Map<String, MarketPrice> prices, int done, int total, int failed});
+
+final pricesProvider = NotifierProvider<PricesNotifier, PriceState>(PricesNotifier.new);
+
+class PricesNotifier extends Notifier<PriceState> {
+  PriceStore get _store => ref.read(priceStoreProvider);
+  bool _stopped = false;
+
+  @override
+  PriceState build() {
+    ref.onDispose(() => _stopped = true);
+    unawaited(_load());
+    return (prices: const {}, done: 0, total: 0, failed: 0);
+  }
+
+  bool get busy => state.done < state.total;
+
+  Future<void> _load() async {
+    final saved = await _store.load();
+    if (_stopped) return;
+    state = (prices: {...saved, ...state.prices}, done: state.done, total: state.total, failed: state.failed);
+  }
+
+  /// Cherche les prix de plus d'une semaine, six à la fois.
+  Future<void> refresh(Iterable<String> keys) async {
+    if (busy) return;
+    final queue = keys.toSet().where((k) => !_store.isFresh(state.prices[k])).toList();
+    if (queue.isEmpty) return;
+    state = (prices: state.prices, done: 0, total: queue.length, failed: 0);
+    var next = 0;
+    Future<void> work() async {
+      while (next < queue.length && !_stopped) {
+        final key = queue[next++];
+        MarketPrice? price;
+        try {
+          price = await _store.fetch(key);
+        } on Exception {
+          price = null;
+        }
+        if (_stopped) return;
+        state = (
+          prices: price == null ? state.prices : {...state.prices, key: price},
+          done: state.done + 1,
+          total: state.total,
+          failed: state.failed + (price == null ? 1 : 0),
+        );
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 6; i++) work()]);
+    if (!_stopped) await _store.save(state.prices);
+  }
+}
+
+/// Lit le tableur choisi et prépare la nouvelle collection, sans rien enregistrer.
+Library buildImport(Library current, List<SheetTab> tabs, {required String lName, required String yName}) {
+  final me = current.people.first;
+  final l = Person(id: newId(), name: lName);
+  final y = Person(id: newId(), name: yName);
+  final read = SheetImport(meId: me.id, lId: l.id, yId: y.id).read(tabs, now: DateTime.now());
+  bool has(Person p) => read.binders.any((b) => b.personId == p.id) || read.items.any((i) => i.personId == p.id);
+  return Library(people: [me, if (has(l)) l, if (has(y)) y], binders: read.binders, items: read.items);
+}
