@@ -2,6 +2,17 @@
 
 Date : 2026-12-03 · Statut : validé par Pickles (2026-12-03)
 
+> **Mise à jour du 2026-12-28 : ce qui a été construit (version 1.0) diffère sur ces points.**
+>
+> - **Pas de Supabase pour l'instant** : les deux projets gratuits sont pris (pickles_v1, majungle). La collection est un fichier sur le téléphone, avec sauvegarde et restauration. Les comptes, la vue des collections des amis à distance, les listes partagées en écriture et la version web pour iPhone viendront avec un projet Supabase.
+> - **Catalogue** : fabriqué chaque nuit par GitHub Actions depuis TCGdex (FR, EN, JA, ID, TH), publié sur la branche `catalogue`, téléchargé par l'app.
+> - **Plusieurs personnes dans une même app** : Pickles tient aussi les collections de son frère et d'un ami.
+> - **Statut par ligne** : je l'ai, au panier, je la cherche, manquante. **Prix et provenance séparés.** Une carte peut être dans plusieurs classeurs. Les objets (cartes postales, peluches…) sont acceptés.
+> - **Import du tableur** (.xlsx, un onglet par classeur).
+> - **Prix Cardmarket** : relevés à la demande par l'app, pour les versions normale, reverse et holo.
+> - **Style** : version « sobre ».
+> - **Mises à jour** : releases GitHub, proposées dans l'app.
+
 ## 1. Intention
 
 Pickles collectionne les cartes Pokémon, beaucoup **par illustrateur**, et possède des éditions que les outils existants ignorent (promo Indomaret en indonésien, Topsun, Cardass, Lamincards, promos Build-A-Bear / Toys"R"Us…). Il veut une app pour :
