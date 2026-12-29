@@ -87,6 +87,21 @@ void main() {
     expect(find.text('Cherchée'), findsOneWidget);
   });
 
+  testWidgets('un classeur se range par date de sortie, la plus ancienne d’abord', (tester) async {
+    const library = Library(
+      people: [Person(id: 'moi', name: 'Moi')],
+      binders: [Binder(id: 'a', personId: 'moi', name: 'Komiya')],
+      items: [
+        Item(id: '1', personId: 'moi', name: 'Lugulabre', binderIds: ['a'], catalogId: 'fr:xy11-50'),
+        Item(id: '2', personId: 'moi', name: 'Sans date', binderIds: ['a']),
+        Item(id: '3', personId: 'moi', name: 'Celebi', binderIds: ['a'], catalogId: 'fr:xyp-XY187'),
+      ],
+    );
+    await open(tester, library, home: const BinderScreen(binderId: 'a'));
+    double x(String name) => tester.getTopLeft(find.text(name)).dx;
+    expect(x('Celebi') < x('Lugulabre') && x('Lugulabre') < x('Sans date'), isTrue);
+  });
+
   testWidgets('la fiche signale la version qui manque et la met au panier', (tester) async {
     final app = await open(tester, sample(), home: const CardScreen(itemId: '1'));
     await tester.pumpAndSettle();

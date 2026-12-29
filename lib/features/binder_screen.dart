@@ -33,7 +33,7 @@ class BinderScreen extends ConsumerStatefulWidget {
 
 class _BinderScreenState extends ConsumerState<BinderScreen> {
   _Filter _filter = _Filter.all;
-  _Sort _sort = _Sort.owned;
+  _Sort _sort = _Sort.released;
 
   List<Item> _visible(List<Item> items, Map<String, double> values, Catalog catalog) {
     final kept = items
