@@ -20,15 +20,33 @@ class MarketPrice {
   /// Prix de la version brillante : la reverse, quand la carte normale ne l'est pas.
   final double? holo;
 
-  /// Null quand Cardmarket ne donne pas de prix pour cette version-là.
-  double? of(Item item) => switch (item.variant.toLowerCase()) {
-    '' => normal ?? holo,
-    'reverse' || 'holo' => holo,
-    // Tampons, decks de championnat, cosmos… : le prix de la carte simple tromperait.
-    _ => null,
+  /// Null quand Cardmarket ne donne pas de prix pour cette version-là. Règles de Pickles :
+  /// - normale et holo : le prix de la page de la carte (une holo rare est holo d'office) ;
+  /// - reverse, tampon et 1re édition : le prix « reverse », une option de la même page ;
+  /// - Ball, cosmos et le reste : une page Cardmarket à part, pas encore relevée.
+  double? of(Item item) => switch (versionKind(item.variant)) {
+    VersionKind.normal => normal ?? holo,
+    VersionKind.reverse => holo,
+    VersionKind.other => null,
   };
 
   Map<String, dynamic> toJson() => {'at': at.toIso8601String(), 'normal': normal, 'holo': holo};
+}
+
+enum VersionKind { normal, reverse, other }
+
+/// Où chercher le prix d'une version, d'après ce qu'on en a écrit sur la carte.
+VersionKind versionKind(String variant) {
+  final v = variant.toLowerCase().trim();
+  if (v.isEmpty || v == 'normale' || v == 'holo') return VersionKind.normal;
+  if (v.contains('ball') || v.contains('cosmos')) return VersionKind.other;
+  if (v.contains('reverse') ||
+      v.contains('stamp') ||
+      v.contains('tampon') ||
+      RegExp(r'(^|\s)(1e|1re|1ère|1st|first|première)(\s|$)').hasMatch(v)) {
+    return VersionKind.reverse;
+  }
+  return VersionKind.other;
 }
 
 /// Part de la tendance Cardmarket retenue selon l'état. La tendance suit surtout

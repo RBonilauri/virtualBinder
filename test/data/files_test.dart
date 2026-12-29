@@ -167,7 +167,11 @@ void main() {
     final price = await store.fetch('fr:xy11-50');
     expect(price.of(one), 1.2);
     expect(price.of(one.copyWith(variant: 'Reverse')), 3);
-    expect(price.of(one.copyWith(variant: 'Holo stamp')), null);
+    expect(price.of(one.copyWith(variant: 'Holo')), 1.2);
+    expect(price.of(one.copyWith(variant: 'Holo stamp')), 3);
+    expect(price.of(one.copyWith(variant: '1e edition')), 3);
+    expect(price.of(one.copyWith(variant: 'Master ball')), null);
+    expect(price.of(one.copyWith(variant: 'Cosmos')), null);
     await store.save({'fr:xy11-50': price});
     expect(store.isFresh((await store.load())['fr:xy11-50']), true);
     expect(store.isFresh(MarketPrice(at: DateTime(2026, 12))), false);

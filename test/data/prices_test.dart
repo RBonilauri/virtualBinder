@@ -37,9 +37,20 @@ void main() {
 
     test('pas de valeur sans prix fiable', () {
       expect(valueOf(card(), null), isNull);
-      expect(valueOf(card(variant: 'Tampon'), price), isNull);
+      expect(valueOf(card(variant: 'Poké Ball'), price), isNull);
       expect(valueOf(card(object: 'carte postale'), price), isNull);
     });
+  });
+
+  test('chaque version va chercher le bon prix', () {
+    expect(versionKind(''), VersionKind.normal);
+    expect(versionKind('Holo'), VersionKind.normal);
+    for (final v in ['Reverse', 'Holo stamp', 'Tampon', '1e edition', '1ère édition', '1st Edition']) {
+      expect(versionKind(v), VersionKind.reverse, reason: v);
+    }
+    for (final v in ['Master ball', 'Poké Ball', 'Cosmos', 'Staff']) {
+      expect(versionKind(v), VersionKind.other, reason: v);
+    }
   });
 
   test('écart depuis l’achat', () {
