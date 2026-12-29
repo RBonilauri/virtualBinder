@@ -60,6 +60,11 @@ class StatsScreen extends ConsumerWidget {
     final keys = {for (final i in cards) ?i.catalogId};
     final running = prices.done < prices.total;
     final text = Theme.of(context).textTheme;
+    final gains = cards
+        .where((i) => i.price != null && values.containsKey(i.id) && values[i.id]! > i.price!)
+        .sorted((a, b) => (values[b.id]! - b.price!).compareTo(values[a.id]! - a.price!))
+        .take(5)
+        .toList();
     final dearest = cards
         .where((i) => values.containsKey(i.id))
         .sorted((a, b) => values[b.id]!.compareTo(values[a.id]!))
@@ -123,6 +128,18 @@ class StatsScreen extends ConsumerWidget {
               ItemRow(
                 item: i,
                 value: values[i.id],
+                onTap: () => push(context, CardScreen(itemId: i.id)),
+              ),
+          ],
+          if (gains.isNotEmpty) ...[
+            const SizedBox(height: 28),
+            Text('Celles qui ont le plus monté', style: text.titleMedium),
+            const SizedBox(height: 10),
+            for (final i in gains)
+              ItemRow(
+                item: i,
+                value: values[i.id],
+                detail: gap(values[i.id]! - i.price!, i.price!),
                 onTap: () => push(context, CardScreen(itemId: i.id)),
               ),
           ],

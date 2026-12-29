@@ -45,4 +45,10 @@ void main() {
     expect(smallCatalog.search('lamperoie').single.name, 'Lampéroie');
     expect(smallCatalog.search('  '), isEmpty);
   });
+
+  test('date de sortie d’une carte : celle de son extension', () {
+    expect(smallCatalog.releasedOf('fr:xy11-50'), DateTime(2016, 8, 3));
+    expect(smallCatalog.releasedOf('fr:inconnue-1'), isNull);
+    expect(smallCatalog.releasedOf(null), isNull);
+  });
 }

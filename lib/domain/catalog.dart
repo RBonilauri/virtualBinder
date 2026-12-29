@@ -10,7 +10,13 @@ class LangCatalog {
   factory fromJson(Map<String, dynamic> j) {
     final sets = [
       for (final s in (j['sets'] as List).cast<List<dynamic>>())
-        CatalogSet(id: s[0] as String, name: s[1] as String, serieId: s[2] as String, serie: s[3] as String),
+        CatalogSet(
+          id: s[0] as String,
+          name: s[1] as String,
+          serieId: s[2] as String,
+          serie: s[3] as String,
+          released: s.length > 4 ? DateTime.tryParse((s[4] as String).replaceAll('/', '-')) : null,
+        ),
     ];
     final illustrators = (j['illustrators'] as List).cast<String>();
     final rarities = (j['rarities'] as List).cast<String>();
@@ -51,12 +57,15 @@ class LangCatalog {
 }
 
 class CatalogSet {
-  const new({required this.id, required this.name, required this.serieId, required this.serie});
+  const new({required this.id, required this.name, required this.serieId, required this.serie, this.released});
 
   final String id;
   final String name;
   final String serieId;
   final String serie;
+
+  /// Date de sortie de l'extension, quand TCGdex la connaît.
+  final DateTime? released;
 
   /// « XY Offensive Vapeur », sans répéter la série quand le nom la contient déjà.
   String get fullName =>
@@ -152,6 +161,9 @@ class Catalog {
     final base = found.image ?? twin(found)?.image;
     return base == null ? null : '$base/${large ? 'high' : 'low'}.webp';
   }
+
+  /// Date de sortie de la carte, celle de son extension.
+  DateTime? releasedOf(String? key) => card(key)?.set.released;
 
   String? illustratorOf(String? key) {
     final found = card(key);

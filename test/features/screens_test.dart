@@ -153,6 +153,20 @@ void main() {
     expect(find.textContaining('état PL : 45 %'), findsOneWidget);
   });
 
+  testWidgets('les chiffres montrent celles qui ont le plus monté', (tester) async {
+    final app = await open(
+      tester,
+      sample(),
+      home: const StatsScreen(personId: 'moi'),
+      client: _priced(),
+    );
+    // Fichier et réseau factice : en temps réel.
+    await tester.runAsync(() => app.read(pricesProvider.notifier).refresh(['fr:xy11-50']));
+    await tester.pumpAndSettle();
+    expect(find.text('Celles qui ont le plus monté'), findsOneWidget);
+    expect(find.text('+1,55\u00A0€ depuis l’achat (+344 %)'), findsWidgets);
+  });
+
   testWidgets('tirer l’étagère vers le bas relève les prix', (tester) async {
     var asked = 0;
     final app = await open(tester, sample(), client: _priced(onCard: () => asked++));

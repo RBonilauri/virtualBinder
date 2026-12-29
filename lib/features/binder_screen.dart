@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
@@ -15,7 +16,7 @@ import 'package:virtualbinder/widgets/pocket.dart';
 
 enum _Filter { all, owned, basket, lacking }
 
-enum _Sort { owned, sheet, name, value, paid, recent }
+enum _Sort { owned, sheet, name, value, paid, gain, released, recent }
 
 class BinderScreen extends ConsumerStatefulWidget {
   const new({required String this.binderId, super.key}) : personId = null;
@@ -34,7 +35,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
   _Filter _filter = _Filter.all;
   _Sort _sort = _Sort.owned;
 
-  List<Item> _visible(List<Item> items, Map<String, double> values) {
+  List<Item> _visible(List<Item> items, Map<String, double> values, Catalog catalog) {
     final kept = items
         .where(
           (i) => switch (_filter) {
@@ -56,6 +57,14 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         kept.sort((a, b) => (values[b.id] ?? -1).compareTo(values[a.id] ?? -1));
       case _Sort.paid:
         kept.sort((a, b) => (b.price ?? -1).compareTo(a.price ?? -1));
+      case _Sort.gain:
+        // Sans prix payé ou sans valeur, pas d'écart : à la fin.
+        double? gain(Item i) => i.price == null || values[i.id] == null ? null : values[i.id]! - i.price!;
+        kept.sort((a, b) => (gain(b) ?? double.negativeInfinity).compareTo(gain(a) ?? double.negativeInfinity));
+      case _Sort.released:
+        // Les plus anciennes d'abord ; sans date (hors catalogue), à la fin.
+        final far = DateTime(9999);
+        kept.sort((a, b) => (catalog.releasedOf(a.catalogId) ?? far).compareTo(catalog.releasedOf(b.catalogId) ?? far));
       case _Sort.recent:
         return kept.reversed.toList();
     }
@@ -88,8 +97,9 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         : library.itemsOf(widget.personId ?? '').where((i) => i.binderIds.isEmpty).toList();
     final prices = ref.watch(pricesProvider.select((s) => s.prices));
     final values = {for (final i in items) i.id: ?valueOf(i, prices[i.catalogId])};
-    final cards = _visible(items.where((i) => !i.isObject).toList(), values);
-    final objects = _visible(items.where((i) => i.isObject).toList(), values);
+    final catalog = ref.watch(catalogProvider);
+    final cards = _visible(items.where((i) => !i.isObject).toList(), values, catalog);
+    final objects = _visible(items.where((i) => i.isObject).toList(), values, catalog);
     final tally = Tally.of(items.where((i) => !i.isObject));
     final spent = Tally.of(items).spent;
     final worth = items
@@ -112,6 +122,8 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               PopupMenuItem(value: _Sort.name, child: Text('Par nom')),
               PopupMenuItem(value: _Sort.value, child: Text('Les plus chères aujourd’hui')),
               PopupMenuItem(value: _Sort.paid, child: Text('Les plus chères à l’achat')),
+              PopupMenuItem(value: _Sort.gain, child: Text('Celles qui ont le plus monté')),
+              PopupMenuItem(value: _Sort.released, child: Text('Par date de sortie')),
               PopupMenuItem(value: _Sort.recent, child: Text('Les dernières ajoutées')),
             ],
           ),
