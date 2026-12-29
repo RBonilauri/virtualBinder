@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
@@ -14,7 +15,7 @@ import 'package:virtualbinder/widgets/pocket.dart';
 
 enum _Filter { all, owned, basket, lacking }
 
-enum _Sort { owned, sheet, name, price, recent }
+enum _Sort { owned, sheet, name, value, paid, recent }
 
 class BinderScreen extends ConsumerStatefulWidget {
   const new({required String this.binderId, super.key}) : personId = null;
@@ -33,7 +34,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
   _Filter _filter = _Filter.all;
   _Sort _sort = _Sort.owned;
 
-  List<Item> _visible(List<Item> items) {
+  List<Item> _visible(List<Item> items, Map<String, double> values) {
     final kept = items
         .where(
           (i) => switch (_filter) {
@@ -51,7 +52,9 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         break;
       case _Sort.name:
         kept.sort((a, b) => fold(a.name).compareTo(fold(b.name)));
-      case _Sort.price:
+      case _Sort.value:
+        kept.sort((a, b) => (values[b.id] ?? -1).compareTo(values[a.id] ?? -1));
+      case _Sort.paid:
         kept.sort((a, b) => (b.price ?? -1).compareTo(a.price ?? -1));
       case _Sort.recent:
         return kept.reversed.toList();
@@ -83,10 +86,15 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
     final items = binder != null
         ? library.itemsIn(binder.id)
         : library.itemsOf(widget.personId ?? '').where((i) => i.binderIds.isEmpty).toList();
-    final cards = _visible(items.where((i) => !i.isObject).toList());
-    final objects = _visible(items.where((i) => i.isObject).toList());
+    final prices = ref.watch(pricesProvider.select((s) => s.prices));
+    final values = {for (final i in items) i.id: ?valueOf(i, prices[i.catalogId])};
+    final cards = _visible(items.where((i) => !i.isObject).toList(), values);
+    final objects = _visible(items.where((i) => i.isObject).toList(), values);
     final tally = Tally.of(items.where((i) => !i.isObject));
     final spent = Tally.of(items).spent;
+    final worth = items
+        .where((i) => i.status == Status.owned)
+        .fold<double>(0, (sum, i) => sum + (values[i.id] ?? 0) * i.quantity);
     final text = Theme.of(context).textTheme;
     final color = binder == null ? Sober.soft : binderColor(binder.color).back;
     return Scaffold(
@@ -102,7 +110,8 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               PopupMenuItem(value: _Sort.owned, child: Text('Celles que j’ai d’abord')),
               PopupMenuItem(value: _Sort.sheet, child: Text('Dans l’ordre du classeur')),
               PopupMenuItem(value: _Sort.name, child: Text('Par nom')),
-              PopupMenuItem(value: _Sort.price, child: Text('Les plus chères d’abord')),
+              PopupMenuItem(value: _Sort.value, child: Text('Les plus chères aujourd’hui')),
+              PopupMenuItem(value: _Sort.paid, child: Text('Les plus chères à l’achat')),
               PopupMenuItem(value: _Sort.recent, child: Text('Les dernières ajoutées')),
             ],
           ),
@@ -140,80 +149,88 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
             itemBuilder: (_, i) => Pocket(
               key: ValueKey(list[i].id),
               item: list[i],
+              value: values[list[i].id],
               onTap: () => push(context, CardScreen(itemId: list[i].id)),
             ),
           );
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Sober.gutter, 4, Sober.gutter, 14),
-                sliver: SliverList.list(
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      children: [
-                        Text('${tally.owned} sur ${tally.total}', style: text.titleMedium),
-                        Text('${euros(spent)} notés', style: text.bodyLarge!.copyWith(color: Sober.soft)),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: const BorderRadius.all(Radius.circular(3)),
-                      child: LinearProgressIndicator(value: tally.ratio, minHeight: 6, color: color),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final (value, label) in const [
-                          (_Filter.all, 'Tout'),
-                          (_Filter.owned, 'J’ai'),
-                          (_Filter.basket, 'Panier'),
-                          (_Filter.lacking, 'Manquantes'),
-                        ])
-                          Choice(
-                            label: label,
-                            selected: _filter == value,
-                            onPaper: true,
-                            onTap: () => setState(() => _filter = value),
-                          ),
-                      ],
-                    ),
-                    if (binder?.illustrator case final artist?) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton(
-                        onPressed: () => push(context, ArtistScreen(binderId: binder!.id)),
-                        child: Text('Toutes les cartes de $artist'),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (cards.isEmpty && objects.isEmpty)
+          return RefreshIndicator(
+            onRefresh: () => ref.read(refresherProvider).now(),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.all(Sober.gutter),
-                  sliver: SliverToBoxAdapter(
-                    child: Text(
-                      items.isEmpty
-                          ? 'Ce classeur est vide. Ajoute une première carte.'
-                          : 'Aucune carte dans cette sélection.',
-                      style: text.bodyLarge,
-                    ),
+                  padding: const EdgeInsets.fromLTRB(Sober.gutter, 4, Sober.gutter, 14),
+                  sliver: SliverList.list(
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        children: [
+                          Text('${tally.owned} sur ${tally.total}', style: text.titleMedium),
+                          Text(
+                            [if (worth > 0) 'vaut ${euros(worth)}', 'payé ${euros(spent)}'].join(' · '),
+                            style: text.bodyLarge!.copyWith(color: Sober.soft),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: const BorderRadius.all(Radius.circular(3)),
+                        child: LinearProgressIndicator(value: tally.ratio, minHeight: 6, color: color),
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final (value, label) in const [
+                            (_Filter.all, 'Tout'),
+                            (_Filter.owned, 'J’ai'),
+                            (_Filter.basket, 'Panier'),
+                            (_Filter.lacking, 'Manquantes'),
+                          ])
+                            Choice(
+                              label: label,
+                              selected: _filter == value,
+                              onPaper: true,
+                              onTap: () => setState(() => _filter = value),
+                            ),
+                        ],
+                      ),
+                      if (binder?.illustrator case final artist?) ...[
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: () => push(context, ArtistScreen(binderId: binder!.id)),
+                          child: Text('Toutes les cartes de $artist'),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-              if (cards.isNotEmpty) _Page(sliver: pockets(cards)),
-              if (objects.isNotEmpty) ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(Sober.gutter, 24, Sober.gutter, 10),
-                  sliver: SliverToBoxAdapter(child: Text('Objets', style: text.titleMedium)),
-                ),
-                _Page(sliver: pockets(objects)),
+                if (cards.isEmpty && objects.isEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.all(Sober.gutter),
+                    sliver: SliverToBoxAdapter(
+                      child: Text(
+                        items.isEmpty
+                            ? 'Ce classeur est vide. Ajoute une première carte.'
+                            : 'Aucune carte dans cette sélection.',
+                        style: text.bodyLarge,
+                      ),
+                    ),
+                  ),
+                if (cards.isNotEmpty) _Page(sliver: pockets(cards)),
+                if (objects.isNotEmpty) ...[
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(Sober.gutter, 24, Sober.gutter, 10),
+                    sliver: SliverToBoxAdapter(child: Text('Objets', style: text.titleMedium)),
+                  ),
+                  _Page(sliver: pockets(objects)),
+                ],
+                const SliverToBoxAdapter(child: SizedBox(height: 110)),
               ],
-              const SliverToBoxAdapter(child: SizedBox(height: 110)),
-            ],
+            ),
           );
         },
       ),

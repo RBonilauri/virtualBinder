@@ -54,3 +54,14 @@ double? parsePrice(String s) {
 
 /// « 1 classeur », « 3 classeurs ».
 String count(int n, String word) => '$n ${n < 2 ? word : '${word}s'}';
+
+/// « +4,50 € depuis l'achat (+30 %) », ou une baisse avec un signe moins.
+String gap(double diff, double paid) {
+  final sign = diff > 0.005
+      ? '+'
+      : diff < -0.005
+      ? '−'
+      : '';
+  final percent = paid > 0 ? ' ($sign${(diff.abs() / paid * 100).round()} %)' : '';
+  return '$sign${euros(diff.abs())} depuis l’achat$percent';
+}

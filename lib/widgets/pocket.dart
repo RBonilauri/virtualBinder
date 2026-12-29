@@ -9,10 +9,13 @@ const cardRatio = 63 / 88;
 
 /// Une pochette : en couleur si la carte est là, estompée au panier, vide si elle manque.
 class Pocket extends StatelessWidget {
-  const new({required this.item, required this.onTap, super.key});
+  const new({required this.item, required this.onTap, this.value, super.key});
 
   final Item item;
   final VoidCallback onTap;
+
+  /// Ce que vaut aujourd'hui un exemplaire, son état compris. Null : pas de prix fiable.
+  final double? value;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +35,7 @@ class Pocket extends StatelessWidget {
         item.variant,
         where,
         item.status.label,
-        if (item.price != null) euros(item.price!),
+        if (value != null) 'vaut ${euros(value!)}',
       ].where((s) => s.isNotEmpty).join(', '),
       excludeSemantics: true,
       child: Material(
@@ -94,15 +97,10 @@ class Pocket extends StatelessWidget {
                     Expanded(
                       child: Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: _small(text)),
                     ),
-                    if (item.price != null)
+                    if (value != null)
                       Flexible(
                         flex: 2,
-                        child: Text(
-                          euros(item.price!),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _small(text),
-                        ),
+                        child: Text(euros(value!), maxLines: 1, overflow: TextOverflow.ellipsis, style: _small(text)),
                       ),
                   ],
                 ),

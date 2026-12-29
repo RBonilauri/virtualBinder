@@ -6,9 +6,12 @@ import 'package:virtualbinder/widgets/card_picture.dart';
 import 'package:virtualbinder/widgets/pocket.dart';
 
 class ItemRow extends StatelessWidget {
-  const new({required this.item, required this.onTap, this.detail, this.trailing, super.key});
+  const new({required this.item, required this.onTap, this.detail, this.trailing, this.value, super.key});
 
   final Item item;
+
+  /// Valeur actuelle d'un exemplaire, montrée à la place du prix payé quand elle est donnée.
+  final double? value;
   final VoidCallback onTap;
   final String? detail;
   final Widget? trailing;
@@ -46,7 +49,10 @@ class ItemRow extends StatelessWidget {
                       [
                         if (item.isObject) item.objectType else '${item.setName} ${item.number}'.trim(),
                         item.variant,
-                        if (item.price != null) euros(item.price!),
+                        if (value != null)
+                          'vaut ${euros(value!)}'
+                        else if (item.price != null)
+                          'payée ${euros(item.price!)}',
                       ].where((s) => s.isNotEmpty).join(', '),
                     ),
                     if (detail != null) Text(detail!, style: Theme.of(context).textTheme.bodySmall),

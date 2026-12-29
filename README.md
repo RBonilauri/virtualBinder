@@ -3,7 +3,7 @@
 Une collection de cartes Pokémon rangée dans des classeurs, sur Android.
 
 - Un classeur par collection, avec ce qu'on a, ce qui est au panier et ce qui manque.
-- Pour chaque carte : prix payé et provenance, état, langue, version, photo. Une carte peut être dans plusieurs classeurs.
+- Pour chaque carte : prix payé et provenance, état, langue, version, photo, et sa valeur du jour d'après Cardmarket, selon son état. Une carte peut être dans plusieurs classeurs.
 - Plusieurs personnes dans la même app, pour tenir la collection d'un proche.
 - Import d'un tableur Excel, un onglet par classeur.
 - Tout est sur le téléphone, utilisable sans réseau, avec sauvegarde dans un fichier.

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:virtualbinder/data/catalog_store.dart';
 import 'package:virtualbinder/data/files.dart';
 import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/data/updater.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/sheet_import.dart';
@@ -175,11 +176,12 @@ final pricesProvider = NotifierProvider<PricesNotifier, PriceState>(PricesNotifi
 class PricesNotifier extends Notifier<PriceState> {
   PriceStore get _store => ref.read(priceStoreProvider);
   bool _stopped = false;
+  late Future<void> _ready;
 
   @override
   PriceState build() {
     ref.onDispose(() => _stopped = true);
-    unawaited(_load());
+    _ready = _load();
     return (prices: const {}, done: 0, total: 0, failed: 0);
   }
 
@@ -191,10 +193,12 @@ class PricesNotifier extends Notifier<PriceState> {
     state = (prices: {...saved, ...state.prices}, done: state.done, total: state.total, failed: state.failed);
   }
 
-  /// Cherche les prix de plus d'une semaine, six à la fois.
-  Future<void> refresh(Iterable<String> keys) async {
-    if (busy) return;
-    final queue = keys.toSet().where((k) => !_store.isFresh(state.prices[k])).toList();
+  /// Cherche les prix de plus d'un jour, six à la fois. [force] : tous, même récents.
+  Future<void> refresh(Iterable<String> keys, {bool force = false}) async {
+    // Les prix déjà enregistrés d'abord : sinon tout paraîtrait périmé.
+    await _ready;
+    if (busy || _stopped) return;
+    final queue = keys.toSet().where((k) => force || !_store.isFresh(state.prices[k])).toList();
     if (queue.isEmpty) return;
     state = (prices: state.prices, done: 0, total: queue.length, failed: 0);
     var next = 0;
@@ -219,6 +223,36 @@ class PricesNotifier extends Notifier<PriceState> {
 
     await Future.wait([for (var i = 0; i < 6; i++) work()]);
     if (!_stopped) await _store.save(state.prices);
+  }
+}
+
+/// Les cartes dont la valeur compte : celles que chacun possède.
+Set<String> ownedCatalogIds(Library library) => {
+  for (final i in library.items)
+    if (i.status == Status.owned && !i.isObject) ?i.catalogId,
+};
+
+final refresherProvider = Provider(Refresher.new);
+
+/// Ce que l'app relance seule à l'ouverture, et en entier quand on tire l'écran vers le bas.
+class Refresher {
+  const new(this.ref);
+
+  final Ref ref;
+
+  /// À l'ouverture : catalogue s'il date, puis les prix de plus d'un jour.
+  Future<void> daily() async {
+    await ref.read(catalogStateProvider.notifier).start();
+    await ref.read(pricesProvider.notifier).refresh(ownedCatalogIds(ref.read(libraryProvider)));
+  }
+
+  /// Tirer pour rafraîchir : catalogue, tous les prix et nouvelle version de l'app.
+  Future<void> now() async {
+    await Future.wait([
+      ref.read(catalogStateProvider.notifier).refresh(),
+      ref.read(updaterProvider.notifier).checkQuietly(),
+    ]);
+    await ref.read(pricesProvider.notifier).refresh(ownedCatalogIds(ref.read(libraryProvider)), force: true);
   }
 }
 

@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/domain/library.dart';
@@ -116,6 +120,49 @@ void main() {
     expect((card.ref, card.note), ('STS 50', 'Bonus'));
   });
 
+  testWidgets('la fiche montre le prix payé, la valeur du jour et l’écart', (tester) async {
+    await open(
+      tester,
+      sample(),
+      home: const CardScreen(itemId: '1'),
+      client: _priced(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Payée'), findsOneWidget);
+    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    expect(find.text('Vaut aujourd’hui'), findsOneWidget);
+    expect(find.text('2\u00A0€'), findsOneWidget);
+    expect(find.text('+1,55\u00A0€ depuis l’achat (+344 %)'), findsOneWidget);
+  });
+
+  testWidgets('la valeur tient compte de l’état', (tester) async {
+    final worn = sample().copyWith(
+      items: [
+        for (final i in sample().items)
+          if (i.id == '1') i.copyWith(condition: 'PL') else i,
+      ],
+    );
+    await open(
+      tester,
+      worn,
+      home: const CardScreen(itemId: '1'),
+      client: _priced(),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('0,90\u00A0€'), findsOneWidget);
+    expect(find.textContaining('état PL : 45 %'), findsOneWidget);
+  });
+
+  testWidgets('tirer l’étagère vers le bas relève les prix', (tester) async {
+    var asked = 0;
+    final app = await open(tester, sample(), client: _priced(onCard: () => asked++));
+    await tester.fling(find.text('Mes classeurs'), const Offset(0, 400), 1000);
+    await tester.pumpAndSettle();
+    expect(asked, 1);
+    expect(app.read(pricesProvider).prices['fr:xy11-50']?.holo, 2);
+    expect(find.text('aujourd’hui'), findsOneWidget);
+  });
+
   testWidgets('un prix illisible n’est pas enregistré en silence', (tester) async {
     final app = await open(tester, sample(), home: const AddScreen(personId: 'moi'));
     await tapOn(tester, find.text('L’écrire à la main'));
@@ -176,7 +223,7 @@ void main() {
           const ArtistScreen(binderId: 'a'),
           const OptionsScreen(),
         ]) {
-          await open(tester, sample(), home: home, size: size, textScale: scale);
+          await open(tester, sample(), home: home, size: size, textScale: scale, client: _priced());
           await tester.pumpAndSettle();
           final error = tester.takeException();
           if (error != null) faults.add('$home $size $scale : $error');
@@ -187,3 +234,17 @@ void main() {
     expect(faults, isEmpty);
   });
 }
+
+/// TCGdex qui donne 1 € la carte normale et 2 € la brillante.
+MockClient _priced({void Function()? onCard}) => MockClient((request) async {
+  if (!request.url.path.contains('/cards/')) return http.Response('', 500);
+  onCard?.call();
+  return http.Response(
+    jsonEncode({
+      'pricing': {
+        'cardmarket': {'trend': 1, 'trend-holo': 2},
+      },
+    }),
+    200,
+  );
+});

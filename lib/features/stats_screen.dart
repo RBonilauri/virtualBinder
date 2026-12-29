@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/card_screen.dart';
@@ -41,16 +42,29 @@ class StatsScreen extends ConsumerWidget {
     final spent = Tally.of(mine).spent;
     var value = 0.0;
     var valued = 0;
+    // La plus-value ne compare que les cartes qui ont à la fois un prix payé et une valeur.
+    var paidCompared = 0.0;
+    var worthCompared = 0.0;
+    final values = <String, double>{};
     for (final i in cards) {
-      final p = prices.prices[i.catalogId]?.of(i);
-      if (p == null) continue;
-      value += p * i.quantity;
+      final v = valueOf(i, prices.prices[i.catalogId]);
+      if (v == null) continue;
+      values[i.id] = v;
+      value += v * i.quantity;
       valued++;
+      if (i.price != null) {
+        paidCompared += i.price! * i.quantity;
+        worthCompared += v * i.quantity;
+      }
     }
     final keys = {for (final i in cards) ?i.catalogId};
     final running = prices.done < prices.total;
     final text = Theme.of(context).textTheme;
-    final dearest = priced.sorted((a, b) => b.price!.compareTo(a.price!)).take(5).toList();
+    final dearest = cards
+        .where((i) => values.containsKey(i.id))
+        .sorted((a, b) => values[b.id]!.compareTo(values[a.id]!))
+        .take(5)
+        .toList();
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -68,8 +82,14 @@ class StatsScreen extends ConsumerWidget {
           Text(
             valued == 0
                 ? 'L’app peut relever la tendance Cardmarket de tes cartes reconnues.'
-                : 'Tendance Cardmarket de $valued cartes sur ${cards.length}, en bon état. Les autres n’ont pas de prix fiable.',
+                : 'Tendance Cardmarket de $valued cartes sur ${cards.length}, selon leur état. '
+                      'Les autres n’ont pas de prix fiable.',
           ),
+          if (paidCompared > 0) ...[
+            const SizedBox(height: 14),
+            Text(gap(worthCompared - paidCompared, paidCompared), style: text.titleMedium),
+            Text('sur les cartes dont tu as noté le prix payé', style: text.bodySmall),
+          ],
           const SizedBox(height: 10),
           if (running)
             Column(
@@ -84,7 +104,9 @@ class StatsScreen extends ConsumerWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton(
-                onPressed: keys.isEmpty ? null : () => unawaited(ref.read(pricesProvider.notifier).refresh(keys)),
+                onPressed: keys.isEmpty
+                    ? null
+                    : () => unawaited(ref.read(pricesProvider.notifier).refresh(keys, force: true)),
                 child: Text(valued == 0 ? 'Relever les prix' : 'Actualiser les prix'),
               ),
             ),
@@ -95,11 +117,12 @@ class StatsScreen extends ConsumerWidget {
             ),
           if (dearest.isNotEmpty) ...[
             const SizedBox(height: 28),
-            Text('Tes achats les plus chers', style: text.titleMedium),
+            Text('Tes cartes qui valent le plus', style: text.titleMedium),
             const SizedBox(height: 10),
             for (final i in dearest)
               ItemRow(
                 item: i,
+                value: values[i.id],
                 onTap: () => push(context, CardScreen(itemId: i.id)),
               ),
           ],

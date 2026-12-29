@@ -31,13 +31,26 @@ class MarketPrice {
   Map<String, dynamic> toJson() => {'at': at.toIso8601String(), 'normal': normal, 'holo': holo};
 }
 
+/// Part de la tendance Cardmarket retenue selon l'état. La tendance suit surtout
+/// des cartes NM : une carte plus abîmée se vend moins cher.
+const conditionShare = {'MT': 1.0, 'NM': 1.0, 'EX': .85, 'GD': .7, 'LP': .6, 'PL': .45, 'PO': .3};
+
+/// Ce que vaut aujourd'hui un exemplaire de [item], son état compris. Null sans prix fiable.
+/// Un état non noté compte comme NM.
+double? valueOf(Item item, MarketPrice? price) {
+  if (item.isObject) return null;
+  final base = price?.of(item);
+  if (base == null) return null;
+  return base * (conditionShare[item.condition] ?? 1);
+}
+
 class PriceStore {
   new(this.file, this.client, {DateTime Function()? now}) : _now = now ?? DateTime.now;
 
   final File file;
   final http.Client client;
   final DateTime Function() _now;
-  static const maxAge = Duration(days: 7);
+  static const maxAge = Duration(days: 1);
 
   Future<Map<String, MarketPrice>> load() async {
     if (!file.existsSync()) return {};

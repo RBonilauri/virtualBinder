@@ -33,7 +33,7 @@ Future<void> main() async {
     overrides: [filesProvider.overrideWithValue(files), initialLibraryProvider.overrideWithValue(library)],
   );
   runApp(UncontrolledProviderScope(container: container, child: const VirtualBinderApp()));
-  unawaited(container.read(catalogStateProvider.notifier).start());
+  unawaited(container.read(refresherProvider).daily());
   unawaited(container.read(updaterProvider.notifier).checkQuietly());
 }
 

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
@@ -30,6 +31,10 @@ class ShelfScreen extends ConsumerWidget {
     final loose = items.where((i) => i.binderIds.isEmpty).length;
     final cards = Tally.of(items.where((i) => !i.isObject));
     final all = Tally.of(items);
+    final prices = ref.watch(pricesProvider.select((s) => s.prices));
+    final worth = items
+        .where((i) => i.status == Status.owned)
+        .fold<double>(0, (sum, i) => sum + (valueOf(i, prices[i.catalogId]) ?? 0) * i.quantity);
     final text = Theme.of(context).textTheme;
     final empty = library.binders.isEmpty && library.items.isEmpty;
     return Scaffold(
@@ -41,85 +46,92 @@ class ShelfScreen extends ConsumerWidget {
             ),
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(Sober.gutter, 12, 8, 0),
-              sliver: SliverList.list(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(child: Text('Mes classeurs', style: text.headlineLarge)),
-                      IconButton(
-                        tooltip: 'Chercher dans mes cartes',
-                        icon: const Icon(Icons.search),
-                        onPressed: () => push(context, const SearchScreen()),
-                      ),
-                      IconButton(
-                        tooltip: 'Options',
-                        icon: const Icon(Icons.settings_outlined),
-                        onPressed: () => push(context, const OptionsScreen()),
-                      ),
-                    ],
-                  ),
-                  if (ref.watch(saveFailedProvider))
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12, right: 12),
-                      child: Notice(
-                        'Le dernier changement n’a pas pu être enregistré. Vérifie la place libre sur ton téléphone.',
-                      ),
-                    ),
-                  const Padding(padding: EdgeInsets.only(right: 12), child: UpdateCard()),
-                  if (library.people.length > 1) ...[
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final p in library.people)
-                          Choice(
-                            label: p.name,
-                            selected: p.id == person.id,
-                            onPaper: true,
-                            onTap: () => ref.read(currentPersonProvider.notifier).show(p.id),
-                          ),
-                      ],
-                    ),
-                  ],
-                  if (!empty) ...[
-                    const SizedBox(height: 18),
+        child: RefreshIndicator(
+          onRefresh: () => ref.read(refresherProvider).now(),
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(Sober.gutter, 12, 8, 0),
+                sliver: SliverList.list(
+                  children: [
                     Row(
                       children: [
-                        _Figure('${cards.owned}', cards.owned == 1 ? 'carte' : 'cartes'),
-                        const SizedBox(width: 28),
-                        Expanded(child: _Figure(euros(all.spent), 'de prix notés')),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        OutlinedButton(
-                          onPressed: () => push(context, WantedScreen(personId: person.id)),
-                          child: const Text('À chercher'),
+                        Expanded(child: Text('Mes classeurs', style: text.headlineLarge)),
+                        IconButton(
+                          tooltip: 'Chercher dans mes cartes',
+                          icon: const Icon(Icons.search),
+                          onPressed: () => push(context, const SearchScreen()),
                         ),
-                        OutlinedButton(
-                          onPressed: () => push(context, StatsScreen(personId: person.id)),
-                          child: const Text('Chiffres'),
+                        IconButton(
+                          tooltip: 'Options',
+                          icon: const Icon(Icons.settings_outlined),
+                          onPressed: () => push(context, const OptionsScreen()),
                         ),
                       ],
                     ),
+                    if (ref.watch(saveFailedProvider))
+                      const Padding(
+                        padding: EdgeInsets.only(top: 12, right: 12),
+                        child: Notice(
+                          'Le dernier changement n’a pas pu être enregistré. Vérifie la place libre sur ton téléphone.',
+                        ),
+                      ),
+                    const Padding(padding: EdgeInsets.only(right: 12), child: UpdateCard()),
+                    if (library.people.length > 1) ...[
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final p in library.people)
+                            Choice(
+                              label: p.name,
+                              selected: p.id == person.id,
+                              onPaper: true,
+                              onTap: () => ref.read(currentPersonProvider.notifier).show(p.id),
+                            ),
+                        ],
+                      ),
+                    ],
+                    if (!empty) ...[
+                      const SizedBox(height: 18),
+                      // Trois chiffres ne tiennent pas toujours côte à côte.
+                      Wrap(
+                        spacing: 28,
+                        runSpacing: 8,
+                        children: [
+                          _Figure('${cards.owned}', cards.owned == 1 ? 'carte' : 'cartes'),
+                          if (worth > 0) _Figure(euros(worth), 'aujourd’hui'),
+                          _Figure(euros(all.spent), 'payés'),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => push(context, WantedScreen(personId: person.id)),
+                            child: const Text('À chercher'),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => push(context, StatsScreen(personId: person.id)),
+                            child: const Text('Chiffres'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (empty)
-              const SliverFillRemaining(hasScrollBody: false, child: _Welcome())
-            else
-              _Shelves(binders: binders, library: library, loose: loose, personId: person.id),
-            const SliverToBoxAdapter(child: SizedBox(height: 110)),
-          ],
+              if (empty)
+                const SliverFillRemaining(hasScrollBody: false, child: _Welcome())
+              else
+                _Shelves(binders: binders, library: library, loose: loose, personId: person.id),
+              const SliverToBoxAdapter(child: SizedBox(height: 110)),
+            ],
+          ),
         ),
       ),
     );

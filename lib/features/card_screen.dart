@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/binder_screen.dart';
@@ -63,6 +64,8 @@ class _CardScreenState extends ConsumerState<CardScreen> {
     final artist = ref.watch(catalogProvider).illustratorOf(item.catalogId);
     final market = ref.watch(pricesProvider.select((s) => s.prices[item.catalogId]));
     final marketPrice = market?.of(item);
+    final value = valueOf(item, market);
+    final share = conditionShare[item.condition] ?? 1;
     final binders = [for (final id in item.binderIds) ?library.binder(id)];
     final back = binders.isEmpty ? binderColors[6] : binderColor(binders.first.color);
     final link = RegExp(r'https?://\S+').stringMatch(item.note);
@@ -173,26 +176,42 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                       ),
                       Expanded(
                         child: _Fact(
-                          title: 'D’où vient-elle ?',
-                          value: item.origin == Origin.unknown ? null : item.originLabel,
-                          empty: 'Noter la provenance',
+                          title: 'Vaut aujourd’hui',
+                          value: value == null ? null : euros(value),
+                          empty: item.catalogId == null
+                              ? 'Pas de prix'
+                              : market == null
+                              ? 'Prix à relever'
+                              : 'Pas de prix',
                           onTap: () => _edit(item),
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (value != null && item.price != null) ...[
+                  const SizedBox(height: 8),
+                  Text(gap(value - item.price!, item.price!), style: text.titleMedium),
+                ],
                 if (item.catalogId != null) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
                   Text(
                     marketPrice != null
-                        ? 'Tendance Cardmarket : ${euros(marketPrice)}'
+                        ? 'Tendance Cardmarket ${euros(marketPrice)}'
+                              '${share < 1 ? ', état ${item.condition} : ${(share * 100).round()} %' : ''}'
                         : market == null
                         ? 'Prix Cardmarket pas encore relevé'
                         : 'Pas de prix Cardmarket pour cette version',
                     style: text.bodySmall,
                   ),
                 ],
+                const SizedBox(height: 10),
+                _Fact(
+                  title: 'D’où vient-elle ?',
+                  value: item.origin == Origin.unknown ? null : item.originLabel,
+                  empty: 'Noter la provenance',
+                  onTap: () => _edit(item),
+                ),
                 if (item.note.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   Text('Remarque', style: text.titleMedium),
