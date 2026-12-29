@@ -54,6 +54,10 @@ class _FixedCatalog extends CatalogNotifier {
 
   @override
   CatalogState build() => (catalog: fixed, busy: false, failed: false, updated: DateTime(2026, 12, 28));
+
+  /// Le catalogue des tests ne se télécharge jamais.
+  @override
+  Future<void> refresh() async {}
 }
 
 /// Un téléphone de test : écran, fichiers à part, aucun réseau.

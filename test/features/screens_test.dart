@@ -157,6 +157,9 @@ void main() {
     var asked = 0;
     final app = await open(tester, sample(), client: _priced(onCard: () => asked++));
     await tester.fling(find.text('Mes classeurs'), const Offset(0, 400), 1000);
+    await tester.pump();
+    // Les prix s'enregistrent dans un vrai fichier : on laisse le temps réel passer.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
     await tester.pumpAndSettle();
     expect(asked, 1);
     expect(app.read(pricesProvider).prices['fr:xy11-50']?.holo, 2);
