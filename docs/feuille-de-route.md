@@ -1,0 +1,39 @@
+# virtualBinder — feuille de route (au 2026-12-30)
+
+## Livré
+- 1.1.0 : valeur du jour (Cardmarket via TCGdex) selon l'état, prix relevés seuls chaque jour, tirer pour rafraîchir, plus-value dans les stats.
+- 1.2.0 : prix par version (règles ci-dessous), tris « Celles qui ont le plus monté » et « Par date de sortie », top 5 des hausses.
+- 1.2.1 : classeurs rangés par date de sortie par défaut.
+- 1.2.2 : ordre complet des classeurs (date de l'extension, extension, numéro dans l'ordre naturel, version, nom) ; une carte hors catalogue prend la date de son extension quand le catalogue la connaît, sinon elle va à la fin.
+
+## Règles de prix
+| Version | Prix Cardmarket |
+|---|---|
+| Normale, Holo | page de la carte (tendance principale) |
+| Reverse, Tampon, 1re édition | prix reverse (option de la même page) |
+| Ball (Poké Ball, Master Ball seulement) | page à part dans l'extension « <Set> Additionals » : V1 = Poké Ball, V2 = Master Ball |
+| Cosmos récente | promo numérotée à part (ex. Seel MEP116), déjà au catalogue |
+| Cosmos ancienne | à déterminer |
+| Réimpression tamponnée d'une extension spéciale (ex. Trick or Trade « BOO BST 089 » = Nosferapti 089 de Styles de combat avec le tampon citrouille) | page à part dans l'extension Cardmarket spéciale, jamais le prix de la carte d'origine |
+
+Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %, PL 45 %, PO 30 %. Dans le doute : pas de prix.
+
+## Constats
+- Cardmarket publie chaque nuit `price_guide_6.json` et `products_singles_6.json` (downloads.s3.cardmarket.com/productCatalog/…). Les noms de produits ne disent pas la version ; les versions d'une carte partagent `idMetacard`.
+- TCGdex sans image : FR 17 % (7,6 % après repli EN), JA 70 %, ID/TH environ 60 %. Pas de promos japonaises XY-P, SM-P, S-P ni des anciennes « P ».
+- TCGdex n'a pas les extensions Trick or Trade : ce sont des réimpressions tamponnées, même illustration que la carte d'origine.
+- McDonald's 2022 : 15 cartes chez TCGdex.
+- Japonais anciens : l'extension ★VS (2001) est au catalogue, mais les noms diffèrent souvent du tableur ; l'import refuse alors de relier.
+- Certains prix TCGdex semblent décalés par rapport à la tendance Cardmarket.
+
+## À faire, dans l'ordre
+1. Catalogue d'extras construit chaque nuit depuis Bulbapedia (promos japonaises XY-P, SM-P, S-P, P anciennes, PLAY ; Topsun, Cardass, Lamincards ; promos régionales ; Trick or Trade et autres réimpressions tamponnées, reliées à la carte d'origine pour l'image et l'illustrateur ; McDonald's manquants), images comprises.
+2. Deuxième source d'images pour FR/EN : TCGdex, puis image EN TCGdex, puis pokemontcg.io.
+3. Prix depuis le guide Cardmarket chaque nuit (Ball via l'extension Additionals, Trick or Trade via son extension ; éventuellement tous les prix). Cas à vérifier : Victini BLK012, Évolutions Prismatiques, Nosferapti BOO BST 089.
+4. Relier en un geste : sur une carte non reliée, la fiche propose les cartes du catalogue de même extension et même numéro, à confirmer d'un appui.
+5. Images de remplacement JA/ID/TH depuis la version internationale (même Pokémon, même illustrateur), avec mention.
+6. Formulaire à la main sans photo obligatoire.
+7. Sous-titre de fiche qui répète le numéro.
+
+## Prochain volet
+Cartes possédées mais non collectionnées : cartes de valeur sorties de boosters, bonnes affaires… (à concevoir).
