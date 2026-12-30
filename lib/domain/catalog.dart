@@ -116,6 +116,10 @@ class Catalog {
         if (set.serieId == 'tcgp') continue;
         for (final name in {set.name, set.fullName, '${set.serie} ${set.name}'}) {
           _setsByName.putIfAbsent(_setKey(name), () => {}).add((part.lang, set.id));
+          if (set.released case final date?) {
+            final known = _releasedBySet[_setKey(name)];
+            if (known == null || date.isBefore(known)) _releasedBySet[_setKey(name)] = date;
+          }
         }
       }
     }
@@ -127,6 +131,9 @@ class Catalog {
   final _byId = <String, Map<String, CatalogCard>>{};
   final _bySetNumber = <String, List<CatalogCard>>{};
   final _setsByName = <String, Set<(String, String)>>{};
+
+  /// Date de sortie par nom d'extension, pour placer une carte que le catalogue ne connaît pas.
+  final _releasedBySet = <String, DateTime>{};
 
   /// Nom français vers noms anglais, pour les sets que TCGdex n'a qu'en anglais.
   late final _english = () {
@@ -166,13 +173,16 @@ class Catalog {
   DateTime? releasedOf(String? key) => card(key)?.set.released;
 
   /// Ordre d'un classeur : date de sortie de l'extension, puis extension, numéro dans
-  /// l'extension, version (normale, reverse, autres) et nom. Hors catalogue : à la fin.
+  /// l'extension, version (normale, reverse, autres) et nom. Une carte hors catalogue prend la date
+  /// de son extension si le catalogue la connaît, sinon elle va à la fin.
   int byRelease(Item a, Item b) {
     final ca = card(a.catalogId);
     final cb = card(b.catalogId);
     final far = DateTime(9999);
     for (final c in [
-      (ca?.set.released ?? far).compareTo(cb?.set.released ?? far),
+      (ca?.set.released ?? _releasedBySet[_setKey(a.setName)] ?? far).compareTo(
+        cb?.set.released ?? _releasedBySet[_setKey(b.setName)] ?? far,
+      ),
       (ca?.set.id ?? a.setName).compareTo(cb?.set.id ?? b.setName),
       compareNumbers(ca?.number ?? a.number, cb?.number ?? b.number),
       _versionRank(a.variant).compareTo(_versionRank(b.variant)),

@@ -63,11 +63,12 @@ void main() {
         Item(id: id, personId: 'moi', name: 'x', catalogId: key, variant: variant);
     final items = [
       const Item(id: 'h', personId: 'moi', name: 'Hors catalogue'),
+      const Item(id: 'v', personId: 'moi', name: 'Pas reconnue', setName: 'Promo XY', number: '999'),
       card('r', 'fr:xy11-50', variant: 'Reverse'),
       card('b', 'fr:xy11-51'),
       card('a', 'fr:xy11-50'),
       card('p', 'fr:xyp-XY187'),
     ]..sort(smallCatalog.byRelease);
-    expect(items.map((i) => i.id), ['p', 'a', 'r', 'b', 'h']);
+    expect(items.map((i) => i.id), ['p', 'v', 'a', 'r', 'b', 'h']);
   });
 }
