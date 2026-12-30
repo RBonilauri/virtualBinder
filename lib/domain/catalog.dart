@@ -165,6 +165,31 @@ class Catalog {
   /// Date de sortie de la carte, celle de son extension.
   DateTime? releasedOf(String? key) => card(key)?.set.released;
 
+  /// Ordre d'un classeur : date de sortie de l'extension, puis extension, numéro dans
+  /// l'extension, version (normale, reverse, autres) et nom. Hors catalogue : à la fin.
+  int byRelease(Item a, Item b) {
+    final ca = card(a.catalogId);
+    final cb = card(b.catalogId);
+    final far = DateTime(9999);
+    for (final c in [
+      (ca?.set.released ?? far).compareTo(cb?.set.released ?? far),
+      (ca?.set.id ?? a.setName).compareTo(cb?.set.id ?? b.setName),
+      compareNumbers(ca?.number ?? a.number, cb?.number ?? b.number),
+      _versionRank(a.variant).compareTo(_versionRank(b.variant)),
+      a.name.compareTo(b.name),
+      a.id.compareTo(b.id),
+    ]) {
+      if (c != 0) return c;
+    }
+    return 0;
+  }
+
+  static int _versionRank(String variant) => switch (variant.toLowerCase().trim()) {
+    '' || 'normale' || 'holo' => 0,
+    'reverse' => 1,
+    _ => 2,
+  };
+
   String? illustratorOf(String? key) {
     final found = card(key);
     return found == null ? null : found.illustrator ?? twin(found)?.illustrator;
@@ -274,4 +299,15 @@ String _setKey(String name) {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
   return _setAliases[key] ?? key;
+}
+
+/// Compare deux numéros de carte comme un humain : 9 avant 10, SM9 avant SM10, 56 avant 150.
+int compareNumbers(String a, String b) {
+  final digits = RegExp(r'\d+');
+  final na = int.tryParse(digits.firstMatch(a)?.group(0) ?? '');
+  final nb = int.tryParse(digits.firstMatch(b)?.group(0) ?? '');
+  final prefix = a.replaceAll(digits, '').compareTo(b.replaceAll(digits, ''));
+  if (prefix != 0) return prefix;
+  if (na != null && nb != null && na != nb) return na.compareTo(nb);
+  return a.compareTo(b);
 }

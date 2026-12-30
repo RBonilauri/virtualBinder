@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 
 import '../features/harness.dart';
@@ -50,5 +51,23 @@ void main() {
     expect(smallCatalog.releasedOf('fr:xy11-50'), DateTime(2016, 8, 3));
     expect(smallCatalog.releasedOf('fr:inconnue-1'), isNull);
     expect(smallCatalog.releasedOf(null), isNull);
+  });
+
+  test('numéros dans l’ordre humain', () {
+    final numbers = ['150', '56', 'SM10', '9', 'SM9', '055']..sort(compareNumbers);
+    expect(numbers, ['9', '055', '56', '150', 'SM9', 'SM10']);
+  });
+
+  test('un classeur se range par date, puis numéro, puis version', () {
+    Item card(String id, String key, {String variant = ''}) =>
+        Item(id: id, personId: 'moi', name: 'x', catalogId: key, variant: variant);
+    final items = [
+      const Item(id: 'h', personId: 'moi', name: 'Hors catalogue'),
+      card('r', 'fr:xy11-50', variant: 'Reverse'),
+      card('b', 'fr:xy11-51'),
+      card('a', 'fr:xy11-50'),
+      card('p', 'fr:xyp-XY187'),
+    ]..sort(smallCatalog.byRelease);
+    expect(items.map((i) => i.id), ['p', 'a', 'r', 'b', 'h']);
   });
 }

@@ -62,9 +62,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         double? gain(Item i) => i.price == null || values[i.id] == null ? null : values[i.id]! - i.price!;
         kept.sort((a, b) => (gain(b) ?? double.negativeInfinity).compareTo(gain(a) ?? double.negativeInfinity));
       case _Sort.released:
-        // Les plus anciennes d'abord ; sans date (hors catalogue), à la fin.
-        final far = DateTime(9999);
-        kept.sort((a, b) => (catalog.releasedOf(a.catalogId) ?? far).compareTo(catalog.releasedOf(b.catalogId) ?? far));
+        kept.sort(catalog.byRelease);
       case _Sort.recent:
         return kept.reversed.toList();
     }
