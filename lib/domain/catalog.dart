@@ -183,7 +183,7 @@ class Catalog {
       (ca?.set.released ?? _releasedBySet[_setKey(a.setName)] ?? far).compareTo(
         cb?.set.released ?? _releasedBySet[_setKey(b.setName)] ?? far,
       ),
-      (ca?.set.id ?? a.setName).compareTo(cb?.set.id ?? b.setName),
+      _setIdOf(a, ca).compareTo(_setIdOf(b, cb)),
       compareNumbers(ca?.number ?? a.number, cb?.number ?? b.number),
       _versionRank(a.variant).compareTo(_versionRank(b.variant)),
       a.name.compareTo(b.name),
@@ -193,6 +193,9 @@ class Catalog {
     }
     return 0;
   }
+
+  String _setIdOf(Item item, CatalogCard? card) =>
+      card?.set.id ?? _setsByName[_setKey(item.setName)]?.first.$2 ?? item.setName;
 
   static int _versionRank(String variant) => switch (variant.toLowerCase().trim()) {
     '' || 'normale' || 'holo' => 0,
