@@ -1,0 +1,47 @@
+name: sonde
+on:
+  push:
+    branches: [sonde-cardmarket]
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request, urllib.parse, re
+          UA = {"User-Agent": "virtualBinder-catalogue/1.0 (https://github.com/RBonilauri/virtualBinder)"}
+          def api(base, **params):
+              params.update(format="json", formatversion="2")
+              url = base + "?" + urllib.parse.urlencode(params)
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30) as r:
+                      return json.load(r)
+              except Exception as e:
+                  print("ERR", url[:120], e); return None
+          BP = "https://bulbapedia.bulbagarden.net/w/api.php"
+          AR = "https://archives.bulbagarden.net/w/api.php"
+          def text(title):
+              d = api(BP, action="query", prop="revisions", rvprop="content", rvslots="main", titles=title, redirects=1)
+              if not d: return ""
+              p = d["query"]["pages"][0]
+              if "revisions" not in p: return "MISSING " + json.dumps(p)[:200]
+              return p["revisions"][0]["slots"]["main"]["content"]
+          for title in ["XY-P Promotional cards (TCG)", "P Promotional cards (TCG)", "Expansion Sheet 1 (TCG)", "PLAY Promotional cards (TCG)"]:
+              t = text(title)
+              print("=== LIST", title, len(t))
+              lines = t.splitlines()
+              print("\n".join(lines[:25]))
+              print("--- 223/027")
+              print("\n".join(l for l in lines if "223" in l or "027" in l)[:800])
+          s = api(BP, action="query", list="search", srsearch="Cyndaquil XY-P 223", srlimit=5)
+          titles = [x["title"] for x in s["query"]["search"]] if s else []
+          print("SEARCH", titles)
+          for title in titles[:2]:
+              t = text(title)
+              print("=== CARD", title); print(t[:1500])
+              m = re.search(r"image\s*=\s*([^\n|]+)", t)
+              if m:
+                  f = m.group(1).strip()
+                  d = api(AR, action="query", prop="imageinfo", iiprop="url", titles="File:" + f)
+                  print("IMAGE", f, d and d["query"]["pages"][0].get("imageinfo"))
+          PY
