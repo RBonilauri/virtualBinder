@@ -29,7 +29,7 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 ## À faire, dans l'ordre
 1. Catalogue d'extras construit chaque nuit depuis Bulbapedia (promos japonaises XY-P, SM-P, S-P, P anciennes, PLAY ; Topsun, Cardass, Lamincards ; promos régionales ; Trick or Trade et autres réimpressions tamponnées, reliées à la carte d'origine pour l'image et l'illustrateur ; McDonald's manquants), images comprises.
 2. Deuxième source d'images pour FR/EN : TCGdex, puis image EN TCGdex, puis pokemontcg.io.
-3. Prix depuis le guide Cardmarket chaque nuit (Ball via l'extension Additionals, Trick or Trade via son extension ; éventuellement tous les prix). Cas à vérifier : Victini BLK012, Évolutions Prismatiques, Nosferapti BOO BST 089.
+3. Prix depuis le guide Cardmarket chaque nuit (Ball via l'extension Additionals, Trick or Trade via son extension ; éventuellement tous les prix). En attente d'une vérification de Pickles sur Cardmarket : la sonde du 2026-12-30 trouve pour Black Bolt une extension de 175 produits avec deux versions par carte (Victini 012 : 0,06 € puis 8,87 €), pour Trick or Trade 2022 une extension de 30 produits (Nosferapti BST 089 : 0,23 €), et pour Évolutions Prismatiques une seule version supplémentaire par carte. Prévu : une table d'extensions Cardmarket spéciales tenue dans le dépôt et validée par Pickles.
 4. Relier en un geste : sur une carte non reliée, la fiche propose les cartes du catalogue de même extension et même numéro, à confirmer d'un appui.
 5. Images de remplacement JA/ID/TH depuis la version internationale (même Pokémon, même illustrateur), avec mention.
 6. Formulaire à la main sans photo obligatoire.
