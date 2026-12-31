@@ -164,6 +164,23 @@ void main() {
     expect(x('Celebi') < x('Lugulabre') && x('Lugulabre') < x('Sans date'), isTrue);
   });
 
+  testWidgets('trier un classeur par rareté, les plus rares d’abord', (tester) async {
+    const library = Library(
+      people: [Person(id: 'moi', name: 'Moi')],
+      binders: [Binder(id: 'a', personId: 'moi', name: 'Komiya')],
+      items: [
+        Item(id: '1', personId: 'moi', name: 'Commune', binderIds: ['a'], rarity: 'C'),
+        Item(id: '2', personId: 'moi', name: 'Spéciale', binderIds: ['a'], rarity: 'SIR'),
+        Item(id: '3', personId: 'moi', name: 'Rare', binderIds: ['a'], rarity: 'R'),
+      ],
+    );
+    await open(tester, library, home: const BinderScreen(binderId: 'a'));
+    await tapOn(tester, find.byTooltip('Trier'));
+    await tapOn(tester, find.text('Les plus rares'));
+    double x(String name) => tester.getTopLeft(find.text(name)).dx;
+    expect(x('Spéciale') < x('Rare') && x('Rare') < x('Commune'), isTrue);
+  });
+
   testWidgets('la fiche signale la version qui manque et la met au panier', (tester) async {
     final app = await open(tester, sample(), home: const CardScreen(itemId: '1'));
     await tester.pumpAndSettle();

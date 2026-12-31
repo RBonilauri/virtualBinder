@@ -6,6 +6,7 @@ import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/rarity.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
 import 'package:virtualbinder/features/artist_screen.dart';
@@ -18,7 +19,7 @@ import 'package:virtualbinder/widgets/pocket_grid.dart';
 
 enum _Filter { all, owned, basket, lacking }
 
-enum _Sort { owned, sheet, name, value, paid, gain, released, recent }
+enum _Sort { owned, sheet, name, value, paid, gain, rarity, released, recent }
 
 class BinderScreen extends ConsumerStatefulWidget {
   const new({required String this.binderId, super.key}) : personId = null;
@@ -63,6 +64,13 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         // Sans prix payé ou sans valeur, pas d'écart : à la fin.
         double? gain(Item i) => i.price == null || values[i.id] == null ? null : values[i.id]! - i.price!;
         kept.sort((a, b) => (gain(b) ?? double.negativeInfinity).compareTo(gain(a) ?? double.negativeInfinity));
+      case _Sort.rarity:
+        // Les plus rares d'abord ; à rareté égale, par date de sortie.
+        int rank(Item i) => rarityRank(catalog.card(i.catalogId)?.rarity ?? i.rarity);
+        kept.sort((a, b) {
+          final byRank = rank(b).compareTo(rank(a));
+          return byRank != 0 ? byRank : catalog.byRelease(a, b);
+        });
       case _Sort.released:
         kept.sort(catalog.byRelease);
       case _Sort.recent:
@@ -128,6 +136,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               PopupMenuItem(value: _Sort.value, child: Text('Les plus chères aujourd’hui')),
               PopupMenuItem(value: _Sort.paid, child: Text('Les plus chères à l’achat')),
               PopupMenuItem(value: _Sort.gain, child: Text('Celles qui ont le plus monté')),
+              PopupMenuItem(value: _Sort.rarity, child: Text('Les plus rares')),
               PopupMenuItem(value: _Sort.released, child: Text('Par date de sortie')),
               PopupMenuItem(value: _Sort.recent, child: Text('Les dernières ajoutées')),
             ],

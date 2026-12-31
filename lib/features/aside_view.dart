@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/rarity.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/shelf_screen.dart';
@@ -13,6 +14,7 @@ enum _Sort {
   value('Les plus chères aujourd’hui'),
   paid('Les plus chères à l’achat'),
   gain('Celles qui ont le plus monté'),
+  rarity('Les plus rares'),
   released('Par date de sortie'),
   recent('Les dernières ajoutées');
 
@@ -46,6 +48,14 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
         list.sort((a, b) => fold(a.name).compareTo(fold(b.name)));
       case _Sort.paid:
         list.sort((a, b) => (b.price ?? -1).compareTo(a.price ?? -1));
+      case _Sort.rarity:
+        // Les plus rares d'abord ; à rareté égale, par date de sortie.
+        final catalog = ref.read(catalogProvider);
+        int rank(Item i) => rarityRank(catalog.card(i.catalogId)?.rarity ?? i.rarity);
+        list.sort((a, b) {
+          final byRank = rank(b).compareTo(rank(a));
+          return byRank != 0 ? byRank : catalog.byRelease(a, b);
+        });
       case _Sort.released:
         list.sort(ref.read(catalogProvider).byRelease);
       case _Sort.value:
