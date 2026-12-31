@@ -236,7 +236,7 @@ class _ShinePainter extends CustomPainter {
             const Color(0xFFFFF2C2).withValues(alpha: _alpha(alpha)),
             const Color(0xFFD4A017).withValues(alpha: _alpha(alpha)),
           ],
-          null,
+          const [0, .5, 1],
           TileMode.mirror,
         ),
     );
