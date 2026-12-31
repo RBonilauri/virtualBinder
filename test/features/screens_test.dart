@@ -90,7 +90,7 @@ void main() {
     expect(find.text('Lombre'), findsOneWidget);
     await tapOn(tester, find.text('Manquantes'));
     expect(find.text('Lombre'), findsNothing);
-    expect(find.text('Cherchée'), findsOneWidget);
+    expect(find.textContaining('cherchée'), findsOneWidget);
   });
 
   testWidgets('un classeur se range par date de sortie, la plus ancienne d’abord', (tester) async {
@@ -179,6 +179,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getSize(find.byType(Pocket).first).width, greaterThan(before * 1.4));
     expect(app.read(columnsProvider), 2);
+    // Le réglage s'écrit dans un vrai fichier : on laisse le temps réel passer.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
     expect(app.read(filesProvider).settings.readAsStringSync(), contains('2'));
   });
 
