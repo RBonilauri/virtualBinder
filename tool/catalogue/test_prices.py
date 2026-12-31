@@ -42,7 +42,7 @@ class PricesTest(unittest.TestCase):
 
     def test_twins_paired_by_number_and_creation_order(self):
         cards = prices.card_ids(CATALOGUE)
-        found = prices.pair_twins(cards, memory({"xy9-26": 100}), PRODUCTS)
+        found = prices.resolve(cards, memory({"xy9-26": 100}), PRODUCTS)
         # La fiche ajoutée en 2018 est une réédition : écartée, les comptes tombent juste.
         self.assertEqual(found["xy9-27"], 288202)
         self.assertEqual(found["xy9-115"], 288290)
@@ -51,14 +51,26 @@ class PricesTest(unittest.TestCase):
 
     def test_no_pairing_before_every_card_was_asked(self):
         cards = prices.card_ids(CATALOGUE)
-        found = prices.pair_twins(cards, memory({"xy9-26": 100}, checked=("xy9-26",)), PRODUCTS)
-        self.assertEqual(found, {})
+        found = prices.resolve(cards, memory({"xy9-26": 100}, checked=("xy9-26",)), PRODUCTS)
+        self.assertEqual(found, {"xy9-26": 100})
 
-    def test_linked_products_are_not_reused(self):
+    def test_shared_product_is_not_trusted(self):
+        # TCGdex donne la même fiche à la normale et à la full art : ordre des numéros.
         cards = prices.card_ids(CATALOGUE)
-        found = prices.pair_twins(cards, memory({"xy9-26": 100, "xy9-27": 288202}), PRODUCTS)
-        # Restent 288290 et 363687 (tardive) pour une carte : 288290.
-        self.assertEqual(found, {"xy9-115": 288290})
+        found = prices.resolve(cards, memory({"xy9-26": 100, "xy9-27": 288202, "xy9-115": 288202}), PRODUCTS)
+        self.assertEqual((found["xy9-27"], found["xy9-115"]), (288202, 288290))
+
+    def test_link_to_another_name_is_not_trusted(self):
+        cards = prices.card_ids(CATALOGUE)
+        sure = prices.trusted_links(cards, {"xy9-26": 100, "xy9-77": 288202}, PRODUCTS)
+        self.assertEqual(sure, {"xy9-26": 100})
+
+    def test_a_sure_link_beats_the_order(self):
+        # Un lien sûr qui contredit l'ordre de création : on ne garde que les liens sûrs.
+        cards = prices.card_ids(CATALOGUE)
+        found = prices.resolve(cards, memory({"xy9-26": 100, "xy9-27": 288290}), PRODUCTS)
+        self.assertEqual(found.get("xy9-27"), 288290)
+        self.assertNotIn("xy9-115", found)
 
     def test_to_check_new_first_then_old_unlinked(self):
         today = datetime.date(2026, 12, 31)

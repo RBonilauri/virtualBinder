@@ -6,10 +6,12 @@ fiche correspond à quelle carte du catalogue, on demande à TCGdex, une carte �
 on garde la réponse : le lien ne change pas. Quelques cartes par nuit seulement, pour rester
 léger pour TCGdex.
 
-Quand une carte existe en double dans une extension (M-Léviator EX normal et full art),
-TCGdex ne relie aucun des exemplaires. Cardmarket crée ses fiches dans l'ordre des numéros :
-on apparie alors les cartes, rangées par numéro, avec les fiches libres de même nom, rangées
-par ordre de création. Seulement si les comptes tombent juste ; dans le doute, pas de prix.
+TCGdex se trompe parfois : cartes en double (M-Léviator EX normal et full art) sans lien,
+deux cartes sur une même fiche (Phyllali GX normal et arc-en-ciel), extension décalée. On ne
+croit un lien que si la fiche porte le nom de la carte et n'est donnée qu'à elle. Cardmarket
+crée ses fiches dans l'ordre des numéros : les cartes de même nom d'une extension prennent
+les fiches de même nom, rangées par ordre de création, si les comptes tombent juste. Dans le
+doute, pas de prix.
 
 Sortie : `prix.json.gz` = {"date", "prices": {id TCGdex: [tendance, tendance reverse]}},
 et `liens-cardmarket.json`, la mémoire des liens d'une nuit à l'autre.
@@ -83,25 +85,47 @@ def number_order(number):
     return (0, int(digits.group()), number) if digits else (1, 0, number)
 
 
-def pair_twins(cards, memory, products):
-    """Liens déduits pour les cartes que TCGdex n'a pas reliées : {id: fiche}.
-    `cards` = card_ids(...), `products` = {idProduct: produit Cardmarket}. Un set n'est
-    traité qu'une fois toutes ses cartes demandées à TCGdex : avant, une fiche « libre »
-    peut appartenir à une carte pas encore vue."""
-    links, checked = memory["links"], memory["checked"]
-    taken = set(links.values())
+def trusted_links(cards, links, products):
+    """Les liens TCGdex qu'on peut croire : la fiche existe, porte le nom de la carte, et
+    n'est donnée à aucune autre carte. TCGdex se trompe parfois (deux cartes sur une même
+    fiche, une extension entière décalée) : dans le doute, pas de lien."""
+    names = {c[0]: key(c[3]) for c in cards}
+    shared = {}
+    for card_id, product in links.items():
+        shared[product] = shared.get(product, 0) + 1
+    return {
+        card_id: product
+        for card_id, product in links.items()
+        if product in products
+        and shared[product] == 1
+        and card_id in names
+        and key(products[product]["name"]) == names[card_id]
+    }
+
+
+def resolve(cards, memory, products):
+    """{id: fiche Cardmarket} pour les cartes du catalogue.
+
+    Par set : l'extension Cardmarket est celle de la plupart des liens sûrs. Les cartes de
+    même nom (normale, full art, arc-en-ciel…) prennent les fiches de même nom de
+    l'extension, rangées par numéro d'un côté et par ordre de création de l'autre, si les
+    comptes tombent juste et si aucun lien sûr ne dit autre chose. Sinon seuls les liens
+    sûrs comptent. Un set n'est traité qu'une fois toutes ses cartes demandées à TCGdex."""
+    checked = memory["checked"]
+    sure = trusted_links(cards, memory["links"], products)
     by_set = {}
     for card in cards:
         by_set.setdefault(card[1], []).append(card)
     found = {}
     for set_cards in by_set.values():
         if any(c[0] not in checked for c in set_cards):
+            found.update({c[0]: sure[c[0]] for c in set_cards if c[0] in sure})
             continue
         expansions = {}
         for card in set_cards:
-            product = products.get(links.get(card[0]))
-            if product:
-                expansions[product["idExpansion"]] = expansions.get(product["idExpansion"], 0) + 1
+            if card[0] in sure:
+                expansion = products[sure[card[0]]]["idExpansion"]
+                expansions[expansion] = expansions.get(expansion, 0) + 1
         if not expansions:
             continue
         expansion = max(expansions, key=expansions.get)
@@ -110,26 +134,23 @@ def pair_twins(cards, memory, products):
         first = datetime.datetime.fromisoformat(dates[0]) if dates else None
         groups = {}
         for card in set_cards:
-            if card[0] not in links:
-                groups.setdefault(key(card[3]), []).append(card)
+            groups.setdefault(key(card[3]), []).append(card)
         for name, group in groups.items():
-            free = sorted(
-                (p for p in pool if p["idProduct"] not in taken and key(p["name"]) == name),
-                key=lambda p: p["idProduct"],
-            )
+            group = sorted(group, key=lambda c: number_order(c[2]))
+            free = sorted((p for p in pool if key(p["name"]) == name), key=lambda p: p["idProduct"])
             if len(free) > len(group) and first:
-                # Une fiche ajoutée longtemps après la sortie est une réédition, pas un des nôtres.
+                # Une fiche ajoutée longtemps après la sortie est une réédition, pas une des nôtres.
                 free = [
                     p
                     for p in free
                     if p["dateAdded"].startswith("0000")
                     or (datetime.datetime.fromisoformat(p["dateAdded"]) - first).days <= LATE_DAYS
                 ]
-            if len(free) != len(group):
-                continue
-            group = sorted(group, key=lambda c: number_order(c[2]))
-            for card, product in zip(group, free):
-                found[card[0]] = product["idProduct"]
+            paired = {c[0]: p["idProduct"] for c, p in zip(group, free)} if len(free) == len(group) else None
+            if paired is not None and all(paired[c] == sure[c] for c in paired if c in sure):
+                found.update(paired)
+            else:
+                found.update({c[0]: sure[c[0]] for c in group if c[0] in sure})
     return found
 
 
@@ -176,16 +197,16 @@ def main():
 
     products = {p["idProduct"]: p for p in download(f"{CARDMARKET}/productList/products_singles_6.json")["products"]}
     guide = {g["idProduct"]: g for g in download(f"{CARDMARKET}/priceGuide/price_guide_6.json")["priceGuides"]}
-    twins = pair_twins(cards, memory, products)
-    prices = price_table({**memory["links"], **twins}, guide)
+    links = resolve(cards, memory, products)
+    prices = price_table(links, guide)
     if len(prices) < 100:
         sys.exit(f"Seulement {len(prices)} prix : on garde ceux d'hier")
     out = {"date": today.isoformat(), "prices": prices}
     raw = json.dumps(out, separators=(",", ":")).encode()
     (args.out / "prix.json.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
     print(
-        f"cartes {len(cards)}, demandées {len(asked)}, liées {len(memory['links'])}, "
-        f"appariées {len(twins)}, prix {len(prices)}",
+        f"cartes {len(cards)}, demandées {len(asked)}, liens TCGdex {len(memory['links'])}, "
+        f"retenus {len(links)}, prix {len(prices)}",
         flush=True,
     )
 

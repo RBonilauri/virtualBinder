@@ -30,7 +30,7 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 - TCGdex n'a pas les extensions Trick or Trade : ce sont des réimpressions tamponnées, même illustration que la carte d'origine.
 - McDonald's 2022 : 15 cartes chez TCGdex.
 - Japonais anciens : l'extension ★VS (2001) est au catalogue, mais les noms diffèrent souvent du tableur ; l'import refuse alors de relier.
-- Certains prix TCGdex semblent décalés par rapport à la tendance Cardmarket.
+- Liens TCGdex vers Cardmarket (2026-12-31) : sur 20 359, 1 466 cartes partagent une fiche avec une autre (Phyllali GX 13 et 157) et 246 pointent vers une fiche d'un autre nom (extension ex « Team Magma vs Team Aqua » décalée, Yanmega Prime vers le Yanmega ordinaire). Règle de vérification en place ; piste suivante : comparer aussi les attaques (les noms Cardmarket les donnent entre crochets).
 
 ## À faire, dans l'ordre
 1. Catalogue d'extras construit chaque nuit depuis Bulbapedia (promos japonaises XY-P, SM-P, S-P, P anciennes, PLAY ; Topsun, Cardass, Lamincards ; promos régionales ; Trick or Trade et autres réimpressions tamponnées, reliées à la carte d'origine pour l'image et l'illustrateur ; McDonald's manquants), images comprises.
