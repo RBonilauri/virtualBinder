@@ -189,25 +189,50 @@ class ShelfTabs extends ConsumerWidget {
 
 /// Demande un nom ; null si l'on annule ou s'il est vide.
 Future<String?> _askName(BuildContext context, {required String title, String initial = ''}) async {
-  final field = TextEditingController(text: initial);
   final name = await showDialog<String>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: field,
-        autofocus: true,
-        textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(labelText: 'Nom', hintText: 'À vendre, Prêtées…'),
-        onSubmitted: (v) => Navigator.pop(context, v),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
-        FilledButton(onPressed: () => Navigator.pop(context, field.text), child: const Text('Créer')),
-      ],
-    ),
+    builder: (_) => _NameDialog(title: title, initial: initial),
   );
-  field.dispose();
   final clean = name?.trim() ?? '';
   return clean.isEmpty ? null : clean;
+}
+
+/// La fenêtre garde son champ jusqu'à sa disparition complète, animation comprise.
+class _NameDialog extends StatefulWidget {
+  const new({required this.title, required this.initial});
+
+  final String title;
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _field = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: TextField(
+      controller: _field,
+      autofocus: true,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(labelText: 'Nom', hintText: 'À vendre, Prêtées…'),
+      onSubmitted: (v) => Navigator.pop(context, v),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, _field.text),
+        child: Text(widget.initial.isEmpty ? 'Créer' : 'Enregistrer'),
+      ),
+    ],
+  );
 }
