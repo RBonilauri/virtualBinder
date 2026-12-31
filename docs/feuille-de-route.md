@@ -1,10 +1,14 @@
-# virtualBinder — feuille de route (au 2026-12-30)
+# virtualBinder — feuille de route (au 2026-12-31)
 
 ## Livré
 - 1.1.0 : valeur du jour (Cardmarket via TCGdex) selon l'état, prix relevés seuls chaque jour, tirer pour rafraîchir, plus-value dans les stats.
 - 1.2.0 : prix par version (règles ci-dessous), tris « Celles qui ont le plus monté » et « Par date de sortie », top 5 des hausses.
 - 1.2.1 : classeurs rangés par date de sortie par défaut.
 - 1.2.2 : ordre complet des classeurs (date de l'extension, extension, numéro dans l'ordre naturel, version, nom) ; une carte hors catalogue prend la date de son extension quand le catalogue la connaît, sinon elle va à la fin.
+- 1.3.0 : reflets selon la version et la rareté.
+- 1.4.0 : classeurs sans page simulée, 2 ou 3 colonnes, bloc « Informations » sur la fiche, tranches de largeur variable.
+- 1.4.1 : reflets plus discrets, bords fondus, réglage « Reflets sur les cartes ».
+- 1.5.0 : volets « Collection » et « Hors collection » (une carte sans classeur est hors collection), en-tête revu, tranches moins écartées.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
@@ -35,5 +39,5 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 6. Formulaire à la main sans photo obligatoire.
 7. Sous-titre de fiche qui répète le numéro.
 
-## Prochain volet
-Cartes possédées mais non collectionnées : cartes de valeur sorties de boosters, bonnes affaires… (à concevoir).
+## Hors collection
+Livré en 1.5.0 : volet à plat, tri par valeur, plus monté ou récentes. Pistes : vendre depuis ce volet (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout.
