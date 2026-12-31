@@ -14,6 +14,7 @@
 - 1.7.0 : onglets à soi en plus de Collection et Hors collection (listes de cartes à plat, « À vendre », « Prêtées »…).
 - 1.7.1 : doubles comptés dans le nombre de cartes, écart de l'en-tête expliqué, tris des classeurs dans les onglets à plat.
 - 1.7.2 : « Hors collection » sans les cartes rangées dans un onglet à soi.
+- 1.8.0 : tri « Les plus rares » dans les classeurs et les onglets.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
