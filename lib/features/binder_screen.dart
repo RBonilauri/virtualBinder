@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
@@ -110,6 +113,11 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
       appBar: AppBar(
         title: Text(binder?.name ?? 'Sans classeur'),
         actions: [
+          IconButton(
+            tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',
+            icon: Icon(ref.watch(columnsProvider) == 3 ? Icons.grid_view : Icons.view_module_outlined),
+            onPressed: () => unawaited(ref.read(columnsProvider.notifier).set(ref.read(columnsProvider) == 3 ? 2 : 3)),
+          ),
           PopupMenuButton<_Sort>(
             tooltip: 'Trier',
             icon: const Icon(Icons.sort),
@@ -146,12 +154,14 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
       ),
       body: LayoutBuilder(
         builder: (context, box) {
-          final columns = (box.maxWidth / 150).floor().clamp(3, 8);
-          final width = (box.maxWidth - 28 - 22 - 12 - 8 * (columns - 1)) / columns;
+          // Sur un téléphone, le choix de Pickles ; sur un écran large, autant de colonnes que de place.
+          final chosen = ref.watch(columnsProvider);
+          final columns = math.max(chosen, (box.maxWidth / (chosen == 2 ? 220 : 150)).floor());
+          final width = (box.maxWidth - 2 * _side - _gap * (columns - 1)) / columns;
           final grid = SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 10,
+            crossAxisSpacing: _gap,
+            mainAxisSpacing: 14,
             mainAxisExtent: pocketHeight(context, width),
           );
           SliverGrid pockets(List<Item> list) => SliverGrid.builder(
@@ -162,6 +172,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               item: list[i],
               value: values[list[i].id],
               shine: shineOf(list[i], catalog.card(list[i].catalogId)?.rarity),
+              number: numberLabel(list[i], catalog.card(list[i].catalogId)),
               onTap: () => push(context, CardScreen(itemId: list[i].id)),
             ),
           );
@@ -232,13 +243,13 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
                       ),
                     ),
                   ),
-                if (cards.isNotEmpty) _Page(sliver: pockets(cards)),
+                if (cards.isNotEmpty) _Cards(sliver: pockets(cards)),
                 if (objects.isNotEmpty) ...[
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(Sober.gutter, 24, Sober.gutter, 10),
                     sliver: SliverToBoxAdapter(child: Text('Objets', style: text.titleMedium)),
                   ),
-                  _Page(sliver: pockets(objects)),
+                  _Cards(sliver: pockets(objects)),
                 ],
                 const SliverToBoxAdapter(child: SizedBox(height: 110)),
               ],
@@ -250,51 +261,18 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
   }
 }
 
-/// La page blanche, avec ses trous d'anneaux sur la gauche.
-class _Page extends StatelessWidget {
+const _side = 12.0;
+const _gap = 8.0;
+
+/// Les cartes directement sur le fond, sans page de classeur : toute la largeur pour elles.
+class _Cards extends StatelessWidget {
   const new({required this.sliver});
 
   final Widget sliver;
 
   @override
   Widget build(BuildContext context) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: 14),
-    sliver: DecoratedSliver(
-      decoration: const _SheetDecoration(),
-      sliver: SliverPadding(padding: const EdgeInsets.fromLTRB(22, 12, 12, 12), sliver: sliver),
-    ),
+    padding: const EdgeInsets.symmetric(horizontal: _side),
+    sliver: sliver,
   );
-}
-
-class _SheetDecoration extends Decoration {
-  const new();
-
-  @override
-  BoxPainter createBoxPainter([VoidCallback? onChanged]) => _SheetPainter();
-}
-
-class _SheetPainter extends BoxPainter {
-  @override
-  void paint(Canvas canvas, Offset offset, ImageConfiguration configuration) {
-    final rect = offset & configuration.size!;
-    final sheet = RRect.fromRectAndCorners(
-      rect,
-      topLeft: const Radius.circular(4),
-      bottomLeft: const Radius.circular(4),
-      topRight: const Radius.circular(10),
-      bottomRight: const Radius.circular(10),
-    );
-    final line = Paint()
-      ..color = Sober.hair
-      ..style = PaintingStyle.stroke;
-    canvas
-      ..drawRRect(sheet, Paint()..color = Sober.white)
-      ..drawRRect(sheet, line);
-    for (var y = rect.top + 60; y < rect.bottom - 20; y += 124) {
-      final center = Offset(rect.left + 11, y);
-      canvas
-        ..drawCircle(center, 6, Paint()..color = Sober.paper)
-        ..drawCircle(center, 6, line);
-    }
-  }
 }

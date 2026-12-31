@@ -18,6 +18,7 @@ class AppFiles {
   Directory get catalog => Directory('${root.path}/catalogue');
   Directory get photos => Directory('${root.path}/photos');
   File get prices => File('${root.path}/prix.json');
+  File get settings => File('${root.path}/reglages.json');
 
   Future<void> _last = Future.value();
 

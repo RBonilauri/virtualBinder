@@ -16,6 +16,7 @@ class LangCatalog {
           serieId: s[2] as String,
           serie: s[3] as String,
           released: s.length > 4 ? DateTime.tryParse((s[4] as String).replaceAll('/', '-')) : null,
+          official: s.length > 5 ? (s[5] as num).toInt() : 0,
         ),
     ];
     final illustrators = (j['illustrators'] as List).cast<String>();
@@ -57,7 +58,14 @@ class LangCatalog {
 }
 
 class CatalogSet {
-  const new({required this.id, required this.name, required this.serieId, required this.serie, this.released});
+  const new({
+    required this.id,
+    required this.name,
+    required this.serieId,
+    required this.serie,
+    this.released,
+    this.official = 0,
+  });
 
   final String id;
   final String name;
@@ -66,6 +74,9 @@ class CatalogSet {
 
   /// Date de sortie de l'extension, quand TCGdex la connaît.
   final DateTime? released;
+
+  /// Nombre officiel de cartes, celui imprimé après la barre (« 73/111 ») ; 0 si inconnu.
+  final int official;
 
   /// « XY Offensive Vapeur », sans répéter la série quand le nom la contient déjà.
   String get fullName =>
@@ -323,4 +334,13 @@ int compareNumbers(String a, String b) {
   if (prefix != 0) return prefix;
   if (na != null && nb != null && na != nb) return na.compareTo(nb);
   return a.compareTo(b);
+}
+
+/// Le numéro tel qu'imprimé sur la carte : « 73/111 » quand on connaît la taille officielle
+/// de l'extension, sinon le numéro ou la référence notés.
+String numberLabel(Item item, CatalogCard? card) {
+  final number = item.number.isNotEmpty ? item.number : card?.number ?? '';
+  final official = card?.set.official ?? 0;
+  if (number.isEmpty) return item.ref;
+  return official > 0 && RegExp(r'^\d+$').hasMatch(number) ? '$number/$official' : number;
 }

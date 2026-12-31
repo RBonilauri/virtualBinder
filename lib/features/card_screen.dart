@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/shine.dart';
 import 'package:virtualbinder/domain/text.dart';
@@ -64,6 +65,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
     final notifier = ref.read(libraryProvider.notifier);
     final text = Theme.of(context).textTheme;
     final artist = ref.watch(catalogProvider).illustratorOf(item.catalogId);
+    final card = ref.watch(catalogProvider).card(item.catalogId);
     final market = ref.watch(pricesProvider.select((s) => s.prices[item.catalogId]));
     final marketPrice = market?.of(item);
     final value = valueOf(item, market);
@@ -71,14 +73,6 @@ class _CardScreenState extends ConsumerState<CardScreen> {
     final binders = [for (final id in item.binderIds) ?library.binder(id)];
     final back = binders.isEmpty ? binderColors[6] : binderColor(binders.first.color);
     final link = RegExp(r'https?://\S+').stringMatch(item.note);
-    final tags = [
-      if (item.isObject) item.objectType,
-      if (!item.isObject) item.variant.isEmpty ? 'Normale' : item.variant,
-      ?languages[item.language],
-      if (item.condition.isNotEmpty) 'État ${item.condition}',
-      if (item.rarity.isNotEmpty) item.rarity,
-      if (item.quantity > 1) '${item.quantity} exemplaires',
-    ];
     return Scaffold(
       appBar: AppBar(
         backgroundColor: back.back,
@@ -129,28 +123,8 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                 Text(item.name, style: text.headlineLarge),
                 const SizedBox(height: 6),
                 Text(
-                  [
-                    if (item.setName.isNotEmpty) '${item.setName} ${item.number}'.trim(),
-                    if (item.ref.isNotEmpty) item.ref,
-                    if (artist != null) 'Illustré par $artist',
-                  ].join('. '),
-                  style: text.bodyLarge,
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final t in tags)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: const BoxDecoration(
-                          color: Sober.chip,
-                          borderRadius: BorderRadius.all(Radius.circular(6)),
-                        ),
-                        child: Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
-                      ),
-                  ],
+                  [card?.set.name ?? item.setName, numberLabel(item, card)].where((t) => t.isNotEmpty).join(' · '),
+                  style: text.bodyLarge!.copyWith(color: Sober.soft),
                 ),
                 const SizedBox(height: 18),
                 Wrap(
@@ -216,6 +190,27 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                   value: item.origin == Origin.unknown ? null : item.originLabel,
                   empty: 'Noter la provenance',
                   onTap: () => _edit(item),
+                ),
+                const SizedBox(height: 22),
+                Text('Informations', style: text.titleMedium),
+                const SizedBox(height: 8),
+                _Details(
+                  rows: [
+                    if (item.isObject) ('Objet', item.objectType),
+                    ('Extension', card?.set.name ?? item.setName),
+                    if (card != null && card.set.serie.isNotEmpty && card.set.serie != card.set.name)
+                      ('Série', card.set.serie),
+                    if (card?.set.released case final date?) ('Sortie', longDate(date)),
+                    ('Numéro', numberLabel(item, card)),
+                    ('Rareté', card?.rarity ?? item.rarity),
+                    ('Illustrateur', artist ?? ''),
+                    ('Langue', languages[item.language] ?? item.language),
+                    if (!item.isObject) ('Version', item.variant.isEmpty ? 'Normale' : item.variant),
+                    ('État', item.condition),
+                    ('Exemplaires', '${item.quantity}'),
+                    ('Classeurs', binders.map((b) => b.name).join(', ')),
+                    if (item.addedAt case final date?) ('Ajoutée le', longDate(date)),
+                  ],
                 ),
                 if (item.note.isNotEmpty) ...[
                   const SizedBox(height: 18),
@@ -283,6 +278,47 @@ class _CardScreenState extends ConsumerState<CardScreen> {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Les informations de la carte, une par ligne ; les lignes vides ne s'affichent pas.
+class _Details extends StatelessWidget {
+  const new({required this.rows});
+
+  final List<(String, String)> rows;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final shown = [
+      for (final r in rows)
+        if (r.$2.trim().isNotEmpty) r,
+    ];
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      decoration: const BoxDecoration(color: Sober.white, borderRadius: Sober.radius),
+      child: Column(
+        children: [
+          for (final (i, (label, value)) in shown.indexed)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(
+                border: i == 0 ? null : const Border(top: BorderSide(color: Sober.hair, width: .5)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 16,
+                children: [
+                  Text(label, style: text.bodyMedium!.copyWith(color: Sober.soft)),
+                  Expanded(
+                    child: Text(value, textAlign: TextAlign.end, style: text.bodyMedium),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

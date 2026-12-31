@@ -71,4 +71,13 @@ void main() {
     ]..sort(smallCatalog.byRelease);
     expect(items.map((i) => i.id), ['p', 'a', 'r', 'b', 'v', 'h']);
   });
+
+  test('numéro tel qu’imprimé sur la carte', () {
+    const set = CatalogSet(id: 'xy11', name: 'Offensive Vapeur', serieId: 'xy', serie: 'XY', official: 114);
+    const card = CatalogCard(lang: 'fr', id: 'xy11-50', name: 'Lugulabre', number: '50', set: set);
+    expect(numberLabel(const Item(id: '1', personId: 'm', name: 'x', number: '50'), card), '50/114');
+    expect(numberLabel(const Item(id: '1', personId: 'm', name: 'x', number: 'XY187'), card), 'XY187');
+    expect(numberLabel(const Item(id: '1', personId: 'm', name: 'x', number: '50'), null), '50');
+    expect(numberLabel(const Item(id: '1', personId: 'm', name: 'x', ref: 'STS 50'), null), 'STS 50');
+  });
 }

@@ -65,3 +65,21 @@ String gap(double diff, double paid) {
   final percent = paid > 0 ? ' ($sign${(diff.abs() / paid * 100).round()} %)' : '';
   return '$sign${euros(diff.abs())} depuis l’achat$percent';
 }
+
+const _months = [
+  'janvier',
+  'février',
+  'mars',
+  'avril',
+  'mai',
+  'juin',
+  'juillet',
+  'août',
+  'septembre',
+  'octobre',
+  'novembre',
+  'décembre',
+];
+
+/// « 16 décembre 2000 ».
+String longDate(DateTime date) => '${date.day} ${_months[date.month - 1]} ${date.year}';

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/shelf.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
 import 'package:virtualbinder/features/binder_form.dart';
@@ -96,15 +97,20 @@ class ShelfScreen extends ConsumerWidget {
                     ],
                     if (!empty) ...[
                       const SizedBox(height: 18),
-                      // Trois chiffres ne tiennent pas toujours côte à côte.
-                      Wrap(
-                        spacing: 28,
-                        runSpacing: 8,
-                        children: [
-                          _Figure('${cards.owned}', cards.owned == 1 ? 'carte' : 'cartes'),
-                          if (worth > 0) _Figure(euros(worth), 'aujourd’hui'),
-                          _Figure(euros(all.spent), 'payés'),
-                        ],
+                      // Les chiffres dans une carte blanche ; à la ligne si le texte est agrandi.
+                      Container(
+                        margin: const EdgeInsets.only(right: 12),
+                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+                        decoration: const BoxDecoration(color: Sober.white, borderRadius: Sober.radius),
+                        child: Wrap(
+                          spacing: 28,
+                          runSpacing: 10,
+                          children: [
+                            _Figure('${cards.owned}', cards.owned == 1 ? 'carte' : 'cartes'),
+                            if (worth > 0) _Figure(euros(worth), 'aujourd’hui'),
+                            _Figure(euros(all.spent), 'payés'),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 14),
                       Wrap(
@@ -148,8 +154,8 @@ class _Figure extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(value, style: Theme.of(context).textTheme.headlineLarge),
-      Text(label, style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: Sober.soft)),
+      Text(value, style: Theme.of(context).textTheme.headlineSmall),
+      Text(label, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Sober.soft)),
     ],
   );
 }
@@ -184,48 +190,63 @@ class _Shelves extends StatelessWidget {
   final int loose;
   final String personId;
 
+  static const _gap = 6.0;
+  static const _side = 18.0;
+
   @override
   Widget build(BuildContext context) {
-    final perShelf = MediaQuery.textScalerOf(context).scale(16) > 22 ? 3 : 4;
-    final spines = <Widget>[
+    // Un texte agrandi demande des tranches plus larges pour rester lisible.
+    final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(1.0, 1.6);
+    final spines = <({Widget spine, int cards})>[
       for (final b in binders)
-        BinderSpine(
-          name: b.name,
-          color: binderColor(b.color),
-          tally: Tally.of(library.itemsIn(b.id).where((i) => !i.isObject)),
-          onTap: () => push(context, BinderScreen(binderId: b.id)),
-        ),
-      if (loose > 0)
-        BinderSpine(
-          name: 'Sans classeur',
-          color: const BinderColor('Gris', Sober.soft),
-          count: loose,
-          onTap: () => push(context, BinderScreen.loose(personId: personId)),
-        ),
-      _NewSpine(onTap: () => editBinder(context, personId: personId)),
-    ];
-    return SliverList.builder(
-      itemCount: (spines.length / perShelf).ceil(),
-      itemBuilder: (context, row) {
-        final from = row * perShelf;
-        return Container(
-          margin: const EdgeInsets.only(top: 24),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Sober.line, width: 5)),
+        if (Tally.of(library.itemsIn(b.id).where((i) => !i.isObject)) case final tally)
+          (
+            spine: BinderSpine(
+              name: b.name,
+              color: binderColor(b.color),
+              tally: tally,
+              onTap: () => push(context, BinderScreen(binderId: b.id)),
+            ),
+            cards: tally.total,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 6,
-            children: [
-              for (var i = from; i < from + perShelf; i++)
-                Expanded(
-                  child: i < spines.length
-                      // Des classeurs de tailles un peu différentes, comme sur une vraie étagère.
-                      ? SizedBox(height: const [226.0, 212.0, 220.0, 204.0, 216.0][i * 3 % 5], child: spines[i])
-                      : const SizedBox(),
-                ),
-            ],
+      if (loose > 0)
+        (
+          spine: BinderSpine(
+            name: 'Sans classeur',
+            color: const BinderColor('Gris', Sober.soft),
+            count: loose,
+            onTap: () => push(context, BinderScreen.loose(personId: personId)),
+          ),
+          cards: loose,
+        ),
+      (spine: _NewSpine(onTap: () => editBinder(context, personId: personId)), cards: 0),
+    ];
+    return SliverLayoutBuilder(
+      builder: (context, constraints) {
+        final rows = packShelves([
+          for (final s in spines) spineWidth(s.cards, scale: scale),
+        ], constraints.crossAxisExtent - 2 * _side);
+        return SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, r) => Container(
+            margin: const EdgeInsets.only(top: 24),
+            padding: const EdgeInsets.symmetric(horizontal: _side),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Sober.shelf, width: 6)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: _gap,
+              children: [
+                for (final (k, i) in rows[r].indexes.indexed)
+                  SizedBox(
+                    width: rows[r].widths[k],
+                    // Des hauteurs un peu différentes, comme sur une vraie étagère.
+                    height: const [226.0, 212.0, 220.0, 204.0, 216.0][i * 3 % 5],
+                    child: spines[i].spine,
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -246,51 +267,82 @@ class BinderSpine extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = tally;
     final lines = t == null ? '$count' : '${t.owned}\nsur ${t.total}';
+    final band = color.front.withValues(alpha: .4);
     return Semantics(
       button: true,
       label: t == null ? '$name, $count cartes' : '$name, ${t.owned} cartes sur ${t.total}',
       excludeSemantics: true,
       child: Material(
         color: color.back,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(3)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Column(
+          child: Stack(
             children: [
-              const SizedBox(height: 15),
-              Container(height: 2, color: color.front.withValues(alpha: .45)),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: RotatedBox(
-                    quarterTurns: 1,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: color.front),
+              // Le dos arrondi du classeur : un liseré plus sombre sur le bord droit.
+              Positioned(
+                top: 0,
+                bottom: 0,
+                right: 0,
+                width: 5,
+                child: ColoredBox(color: Colors.black.withValues(alpha: .14)),
+              ),
+              Column(
+                children: [
+                  const SizedBox(height: 12),
+                  Container(height: 2, color: band),
+                  const SizedBox(height: 3),
+                  Container(height: 1, color: band),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: RotatedBox(
+                        quarterTurns: 1,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: color.front),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                decoration: const BoxDecoration(color: Sober.white, borderRadius: BorderRadius.all(Radius.circular(2))),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    lines,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 14, height: 1.15, fontWeight: FontWeight.w600),
+                  if (t != null && t.total > 0)
+                    // La part des cartes possédées, en une fine jauge.
+                    Container(
+                      height: 4,
+                      margin: const EdgeInsets.fromLTRB(8, 0, 10, 8),
+                      alignment: Alignment.centerLeft,
+                      color: color.front.withValues(alpha: .25),
+                      child: FractionallySizedBox(
+                        widthFactor: (t.owned / t.total).clamp(0, 1),
+                        child: ColoredBox(color: color.front),
+                      ),
+                    ),
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.fromLTRB(6, 0, 9, 10),
+                    padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                    decoration: const BoxDecoration(
+                      color: Sober.white,
+                      borderRadius: BorderRadius.all(Radius.circular(3)),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        lines,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 14, height: 1.15, fontWeight: FontWeight.w600),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),

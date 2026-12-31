@@ -78,7 +78,8 @@ def build_lang(client, lang):
 
 
 def pack(lang, sets, illustrators, rarities):
-    """Format compact : une carte = [set, numéro, nom, illustrateur, rareté, image]."""
+    """Format compact : un set = [id, nom, id de série, série, sortie, nombre officiel de cartes] ;
+    une carte = [set, numéro, nom, illustrateur, rareté, image]."""
     sets = sorted(sets, key=lambda s: (s.get("releaseDate") or "", s["id"]))
     names = sorted(set(illustrators.values()))
     kinds = sorted(set(rarities.values()))
@@ -87,7 +88,8 @@ def pack(lang, sets, illustrators, rarities):
     out_sets, cards = [], []
     for index, s in enumerate(sets):
         serie = s.get("serie") or {}
-        out_sets.append([s["id"], s.get("name") or s["id"], serie.get("id") or "", serie.get("name") or "", s.get("releaseDate") or ""])
+        official = (s.get("cardCount") or {}).get("official") or 0
+        out_sets.append([s["id"], s.get("name") or s["id"], serie.get("id") or "", serie.get("name") or "", s.get("releaseDate") or "", official])
         for card in s.get("cards") or []:
             number = str(card["localId"])
             usual = f"{ASSETS}/{lang}/{serie.get('id')}/{s['id']}/{number}"

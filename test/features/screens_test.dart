@@ -14,8 +14,10 @@ import 'package:virtualbinder/features/artist_screen.dart';
 import 'package:virtualbinder/features/binder_screen.dart';
 import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/options_screen.dart';
+import 'package:virtualbinder/features/shelf_screen.dart';
 import 'package:virtualbinder/features/stats_screen.dart';
 import 'package:virtualbinder/features/wanted_screen.dart';
+import 'package:virtualbinder/widgets/pocket.dart';
 import 'package:virtualbinder/widgets/shine.dart';
 
 import 'harness.dart';
@@ -109,7 +111,6 @@ void main() {
   testWidgets('la fiche signale la version qui manque et la met au panier', (tester) async {
     final app = await open(tester, sample(), home: const CardScreen(itemId: '1'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Illustré par Tomokazu Komiya'), findsOneWidget);
     expect(find.text('Rangée dans 2 classeurs'), findsOneWidget);
     expect(find.text('La version normale te manque encore'), findsOneWidget);
     await tapOn(tester, find.widgetWithText(FilledButton, 'Au panier'));
@@ -137,6 +138,48 @@ void main() {
     expect((card.status, card.price, card.originLabel), (Status.owned, 3.2, 'Collec de Léa'));
     expect(card.binderIds, ['a', 'b']);
     expect((card.ref, card.note), ('STS 50', 'Bonus'));
+  });
+
+  testWidgets('la fiche donne toutes les informations de la carte', (tester) async {
+    await open(tester, sample(), home: const CardScreen(itemId: '1'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Classeurs'), 300);
+    for (final label in ['Extension', 'Sortie', 'Numéro', 'Illustrateur', 'Langue', 'Version', 'État', 'Classeurs']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('Tomokazu Komiya'), findsOneWidget);
+    expect(find.text('3 août 2016'), findsOneWidget);
+    expect(find.text('Komiya, Lugulabre'), findsOneWidget);
+  });
+
+  testWidgets('un gros classeur est plus large qu’un petit sur l’étagère', (tester) async {
+    final library = Library(
+      people: const [Person(id: 'moi', name: 'Moi')],
+      binders: const [
+        Binder(id: 'g', personId: 'moi', name: 'Gros'),
+        Binder(id: 'p', personId: 'moi', name: 'Petit'),
+      ],
+      items: [
+        for (var i = 0; i < 60; i++) Item(id: 'g$i', personId: 'moi', name: 'Carte $i', binderIds: const ['g']),
+        const Item(id: 'p0', personId: 'moi', name: 'Seule', binderIds: ['p']),
+      ],
+    );
+    await open(tester, library);
+    await tester.pumpAndSettle();
+    double width(String name) =>
+        tester.getSize(find.ancestor(of: find.text(name), matching: find.byType(BinderSpine))).width;
+    expect(width('Gros'), greaterThan(width('Petit') * 1.3));
+  });
+
+  testWidgets('les cartes peuvent passer sur deux colonnes, et le choix est gardé', (tester) async {
+    final app = await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
+    await tester.pumpAndSettle();
+    final before = tester.getSize(find.byType(Pocket).first).width;
+    await tester.tap(find.byTooltip('Cartes plus grandes'));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byType(Pocket).first).width, greaterThan(before * 1.4));
+    expect(app.read(columnsProvider), 2);
+    expect(app.read(filesProvider).settings.readAsStringSync(), contains('2'));
   });
 
   testWidgets('la reverse brille sur la fiche et suit l’inclinaison', (tester) async {

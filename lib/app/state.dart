@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -223,6 +225,32 @@ class PricesNotifier extends Notifier<PriceState> {
 
     await Future.wait([for (var i = 0; i < 6; i++) work()]);
     if (!_stopped) await _store.save(state.prices);
+  }
+}
+
+/// Nombre de colonnes des classeurs sur un téléphone : 3, ou 2 pour des cartes plus grandes.
+final columnsProvider = NotifierProvider<ColumnsNotifier, int>(ColumnsNotifier.new);
+
+class ColumnsNotifier extends Notifier<int> {
+  File get _file => ref.read(filesProvider).settings;
+
+  @override
+  int build() {
+    try {
+      final saved = (jsonDecode(_file.readAsStringSync()) as Map<String, dynamic>)['colonnes'];
+      return saved == 2 ? 2 : 3;
+    } on Object {
+      return 3;
+    }
+  }
+
+  Future<void> set(int columns) async {
+    state = columns == 2 ? 2 : 3;
+    try {
+      await _file.writeAsString(jsonEncode({'colonnes': state}));
+    } on FileSystemException {
+      // Le réglage vaut pour cette fois ; il reviendra à 3 colonnes au prochain lancement.
+    }
   }
 }
 

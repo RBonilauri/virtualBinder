@@ -21,6 +21,7 @@ PAGES = {
         "name": "Offensive Vapeur",
         "serie": {"id": "xy", "name": "XY"},
         "releaseDate": "2016-08-03",
+        "cardCount": {"total": 116, "official": 114},
         "cards": [
             {"id": "xy11-50", "localId": "50", "name": "Lugulabre", "image": "https://assets.tcgdex.net/fr/xy/xy11/50"},
             {"id": "xy11-51", "localId": "51", "name": "Sans image"},
@@ -38,7 +39,7 @@ PAGES = {
 class BuildTest(unittest.TestCase):
     def test_complete(self):
         data = build.build_lang(Fake(PAGES), "fr")
-        self.assertEqual(data["sets"], [["xy11", "Offensive Vapeur", "xy", "XY", "2016-08-03"]])
+        self.assertEqual(data["sets"], [["xy11", "Offensive Vapeur", "xy", "XY", "2016-08-03", 114]])
         self.assertEqual(data["illustrators"], ["A/B", "Tomokazu Komiya"])
         self.assertEqual(data["cards"][0], [0, "50", "Lugulabre", 1, 0, 1])
         self.assertEqual(data["cards"][1], [0, "51", "Sans image", -1, -1, 0])

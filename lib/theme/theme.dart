@@ -12,6 +12,7 @@ abstract final class Sober {
   static const hair = Color(0xFFCDD3D9);
   static const basket = Color(0xFFEBD9A8);
   static const alert = Color(0xFF8C3B32);
+  static const shelf = Color(0xFF9A8470);
 
   static const radius = BorderRadius.all(Radius.circular(10));
   static const gutter = 20.0;
