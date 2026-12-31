@@ -30,12 +30,14 @@ jobs:
           def show(c):
               p = found.get(c)
               print("CAS", c, names[c][3], "->", p, products.get(p, {}).get("name"), products.get(p, {}).get("dateAdded"), "tendance", (guide.get(p) or {}).get("trend"), "| TCGdex", old.get(c))
-          for c in ["sm5-13", "sm5-139", "sm5-157", "hgss4-98", "xy9-27", "xy9-115", "ex4-1", "ex4-13", "cel25-10", "2021swsh-16", "swsh12-186", "sv03.5-199"]:
+          print("PRIX", len(prices.price_table(found, guide)))
+          sets = collections.Counter(c[1] for c in cards)
+          got = collections.Counter(c[1] for c in cards if c[0] in found)
+          for sid in ["bwp", "dpp", "np", "gym1", "gym2", "sma", "tk-xy-n", "sve", "pop7", "ru1"]:
+              print("SET", sid, got[sid], "/", sets[sid])
+          for c in ["bwp-BW87", "bwp-BW90", "bwp-BW94", "bwp-BW97", "gym1-2", "sma-SV49", "np-15", "dpp-DP11"]:
               if c in names: show(c)
-          hg = [c for c in cards if c[1] == "hgss4" and "Yanmega" in c[3]]
-          print("HGSS4 Yanmega", hg)
-          import random
-          random.seed(1)
-          ch = [c for c in found if c in old and old[c] != found[c]]
-          for c in random.sample(ch, min(15, len(ch))): show(c)
+          mews = [c for c in cards if "Ancient Mew" in c[3] or c[3] == "Mew" and c[1] in ("np", "wp", "basep")]
+          print("MEWS", mews[:8])
+          for c in mews[:4]: show(c[0])
           PY
