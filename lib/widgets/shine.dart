@@ -215,7 +215,7 @@ class _ShinePainter extends CustomPainter {
           from,
           to,
           [for (final c in _rainbow) c.withValues(alpha: _alpha(alpha))],
-          null,
+          [for (var i = 0; i < _rainbow.length; i++) i / (_rainbow.length - 1)],
           TileMode.mirror,
         ),
     );
