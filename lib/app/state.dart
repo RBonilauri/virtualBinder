@@ -244,10 +244,11 @@ class ColumnsNotifier extends Notifier<int> {
     }
   }
 
-  Future<void> set(int columns) async {
+  /// Le fichier fait quelques octets : on l'écrit tout de suite, sans attendre.
+  void set(int columns) {
     state = columns == 2 ? 2 : 3;
     try {
-      await _file.writeAsString(jsonEncode({'colonnes': state}));
+      _file.writeAsStringSync(jsonEncode({'colonnes': state}));
     } on FileSystemException {
       // Le réglage vaut pour cette fois ; il reviendra à 3 colonnes au prochain lancement.
     }
