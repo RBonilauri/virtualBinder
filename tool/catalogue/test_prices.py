@@ -72,6 +72,29 @@ class PricesTest(unittest.TestCase):
         self.assertEqual(found.get("xy9-27"), 288290)
         self.assertNotIn("xy9-115", found)
 
+    def test_set_without_links_found_by_names(self):
+        catalogue = {
+            "sets": [["bwp", "BW Black Star Promos", "bw", "BW", "2011-03-01", 101]],
+            "cards": [[0, "BW87", "Leafeon", 0, 0, 1], [0, "BW88", "Flareon", 0, 0, 1], [0, "BW89", "Vaporeon", 0, 0, 1]],
+        }
+        promos = {
+            p["idProduct"]: p
+            for p in [
+                product(1, "Leafeon [Quick Attack | Energy Assist]", expansion=7),
+                product(2, "Flareon [Sand Attack | Flare Slash]", expansion=7),
+                product(3, "Vaporeon [Water Gun | Aurora Beam]", expansion=7),
+                product(4, "Leafeon [Leaf Blade]", expansion=8),
+            ]
+        }
+        cards = prices.card_ids(catalogue)
+        found = prices.resolve(cards, memory({}, checked=("bwp-BW87", "bwp-BW88", "bwp-BW89")), promos)
+        self.assertEqual(found, {"bwp-BW87": 1, "bwp-BW88": 2, "bwp-BW89": 3})
+
+    def test_no_expansion_when_names_are_too_few(self):
+        names_in = {7: {"leafeon"}, 8: {"leafeon", "flareon"}}
+        cards = [("a", "s", "1", "Leafeon"), ("b", "s", "2", "Flareon"), ("c", "s", "3", "Mew"), ("d", "s", "4", "Eevee")]
+        self.assertIsNone(prices.expansion_by_names(cards, names_in))
+
     def test_to_check_new_first_then_old_unlinked(self):
         today = datetime.date(2026, 12, 31)
         mem = {"checked": {"a": "2026-11-01", "b": "2026-12-30", "c": "2026-11-01"}, "links": {"c": 5}}

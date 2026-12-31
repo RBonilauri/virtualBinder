@@ -103,6 +103,21 @@ def trusted_links(cards, links, products):
     }
 
 
+def expansion_by_names(set_cards, names_in, share=0.8):
+    """Pour un set que TCGdex ne relie pas du tout à Cardmarket (promos, kits) : l'extension
+    Cardmarket qui contient le plus de ses noms de cartes, si elle en contient au moins
+    [share] et qu'aucune autre n'en contient autant."""
+    wanted = {key(c[3]) for c in set_cards}
+    if len(wanted) < 3:
+        return None
+    scores = sorted(((len(wanted & names), e) for e, names in names_in.items()), reverse=True)
+    if not scores or scores[0][0] < share * len(wanted):
+        return None
+    if len(scores) > 1 and scores[1][0] == scores[0][0]:
+        return None
+    return scores[0][1]
+
+
 def resolve(cards, memory, products):
     """{id: fiche Cardmarket} pour les cartes du catalogue.
 
@@ -116,6 +131,9 @@ def resolve(cards, memory, products):
     by_set = {}
     for card in cards:
         by_set.setdefault(card[1], []).append(card)
+    names_in = {}
+    for p in products.values():
+        names_in.setdefault(p["idExpansion"], set()).add(key(p["name"]))
     found = {}
     for set_cards in by_set.values():
         if any(c[0] not in checked for c in set_cards):
@@ -126,9 +144,12 @@ def resolve(cards, memory, products):
             if card[0] in sure:
                 expansion = products[sure[card[0]]]["idExpansion"]
                 expansions[expansion] = expansions.get(expansion, 0) + 1
-        if not expansions:
-            continue
-        expansion = max(expansions, key=expansions.get)
+        if expansions:
+            expansion = max(expansions, key=expansions.get)
+        else:
+            expansion = expansion_by_names(set_cards, names_in)
+            if expansion is None:
+                continue
         pool = [p for p in products.values() if p["idExpansion"] == expansion]
         dates = sorted(p["dateAdded"] for p in pool if not p["dateAdded"].startswith("0000"))
         first = datetime.datetime.fromisoformat(dates[0]) if dates else None
