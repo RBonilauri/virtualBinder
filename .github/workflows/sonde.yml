@@ -6,40 +6,36 @@ jobs:
   sonde:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - run: |
           python3 - <<'PY'
-          import json, urllib.request, gzip, re, subprocess, collections
+          import json, urllib.request, gzip, sys, collections
+          sys.path.insert(0, ".")
+          import prices
           def get(url):
               with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "virtualBinder"}), timeout=120) as r:
                   return r.read()
           RAW = "https://raw.githubusercontent.com/RBonilauri/virtualBinder/catalogue/"
-          links = json.loads(get(RAW + "liens-cardmarket.json"))["links"]
-          cat = json.loads(gzip.decompress(get(RAW + "en.json.gz")))
-          names = {}
-          for row in cat["cards"]:
-              sid = cat["sets"][row[0]][0]
-              names[row[6] if len(row) > 6 else f"{sid}-{row[1]}"] = (sid, row[1], row[2])
+          memory = json.loads(get(RAW + "liens-cardmarket.json"))
+          cards = prices.card_ids(json.loads(gzip.decompress(get(RAW + "en.json.gz"))))
           CM = "https://downloads.s3.cardmarket.com/productCatalog/"
-          prods = {p["idProduct"]: p for p in json.loads(get(CM + "productList/products_singles_6.json"))["products"]}
-          def key(n): return re.sub(r"[^0-9a-z]", "", n.split("[")[0].lower().replace("é", "e"))
-          by_prod = collections.defaultdict(list)
-          for cid, pid in links.items(): by_prod[pid].append(cid)
-          dup = {p: c for p, c in by_prod.items() if len(c) > 1}
-          print("LIENS", len(links), "fiches partagees", len(dup), "cartes concernees", sum(len(c) for c in dup.values()))
-          for p, c in list(dup.items())[:12]: print("  DUP", p, prods.get(p, {}).get("name"), c)
-          bad = []
-          for cid, pid in links.items():
-              pr = prods.get(pid)
-              if not pr or cid not in names: continue
-              a, b = key(names[cid][2]), key(pr["name"])
-              if a != b and not (a.startswith(b) or b.startswith(a)): bad.append((cid, names[cid][2], pid, pr["name"]))
-          print("NOMS DIFFERENTS", len(bad))
-          for x in bad[:40]: print("  NOM", x)
-          for cid in ["hgss4-98", "sm5-157", "sm5-13"]:
-              pid = links.get(cid); print("CAS", cid, names.get(cid), pid, prods.get(pid))
-              if cid in names:
-                  same = [p for p in prods.values() if key(p["name"]) == key(names[cid][2]) and p["idExpansion"] == (prods.get(pid) or {}).get("idExpansion")]
-                  print("   meme nom dans l'extension", [(p["idProduct"], p["name"], p["dateAdded"]) for p in same])
-          ya = [p for p in prods.values() if "Yanmega" in p["name"]]
-          print("YANMEGA", [(p["idProduct"], p["name"], p["idExpansion"]) for p in ya])
+          products = {p["idProduct"]: p for p in json.loads(get(CM + "productList/products_singles_6.json"))["products"]}
+          guide = {g["idProduct"]: g for g in json.loads(get(CM + "priceGuide/price_guide_6.json"))["priceGuides"]}
+          sure = prices.trusted_links(cards, memory["links"], products)
+          found = prices.resolve(cards, memory, products)
+          old = memory["links"]
+          print("TCGDEX", len(old), "SURS", len(sure), "RETENUS", len(found))
+          print("CHANGES", sum(1 for c in found if c in old and old[c] != found[c]), "NOUVEAUX", sum(1 for c in found if c not in old), "PERDUS", sum(1 for c in old if c not in found))
+          names = {c[0]: c for c in cards}
+          def show(c):
+              p = found.get(c)
+              print("CAS", c, names[c][3], "->", p, products.get(p, {}).get("name"), products.get(p, {}).get("dateAdded"), "tendance", (guide.get(p) or {}).get("trend"), "| TCGdex", old.get(c))
+          for c in ["sm5-13", "sm5-139", "sm5-157", "hgss4-98", "xy9-27", "xy9-115", "ex4-1", "ex4-13", "cel25-10", "2021swsh-16", "swsh12-186", "sv03.5-199"]:
+              if c in names: show(c)
+          hg = [c for c in cards if c[1] == "hgss4" and "Yanmega" in c[3]]
+          print("HGSS4 Yanmega", hg)
+          import random
+          random.seed(1)
+          ch = [c for c in found if c in old and old[c] != found[c]]
+          for c in random.sample(ch, min(15, len(ch))): show(c)
           PY
