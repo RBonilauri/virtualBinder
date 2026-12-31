@@ -6,6 +6,7 @@ import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/shelf.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
+import 'package:virtualbinder/features/aside_view.dart';
 import 'package:virtualbinder/features/binder_form.dart';
 import 'package:virtualbinder/features/binder_screen.dart';
 import 'package:virtualbinder/features/import_screen.dart';
@@ -28,20 +29,26 @@ class ShelfScreen extends ConsumerWidget {
     final library = ref.watch(libraryProvider);
     final person = library.person(ref.watch(currentPersonProvider));
     final binders = library.bindersOf(person.id);
-    final items = library.itemsOf(person.id);
-    final loose = items.where((i) => i.binderIds.isEmpty).length;
-    final cards = Tally.of(items.where((i) => !i.isObject));
-    final all = Tally.of(items);
+    final tab = ref.watch(shelfTabProvider);
+    final aside = tab == ShelfTab.aside;
+    // Une carte rangée dans aucun classeur est hors collection.
+    final items = library.itemsOf(person.id).where((i) => i.binderIds.isEmpty == aside).toList();
     final prices = ref.watch(pricesProvider.select((s) => s.prices));
-    final worth = items
-        .where((i) => i.status == Status.owned)
-        .fold<double>(0, (sum, i) => sum + (valueOf(i, prices[i.catalogId]) ?? 0) * i.quantity);
+    final values = {for (final i in items) i.id: ?valueOf(i, prices[i.catalogId])};
+    final owned = items.where((i) => i.status == Status.owned).toList();
+    final count = owned.where((i) => !i.isObject).length;
+    final worth = owned.fold<double>(0, (sum, i) => sum + (values[i.id] ?? 0) * i.quantity);
+    final spent = Tally.of(items).spent;
+    // L'écart ne compte que les cartes dont on connaît le prix payé et la valeur.
+    final known = owned.where((i) => i.price != null && values[i.id] != null);
+    final gained = known.fold<double>(0, (sum, i) => sum + (values[i.id]! - i.price!) * i.quantity);
     final text = Theme.of(context).textTheme;
     final empty = library.binders.isEmpty && library.items.isEmpty;
     return Scaffold(
       floatingActionButton: empty
           ? null
           : FloatingActionButton.extended(
+              // Depuis « Hors collection », la carte n'entre dans aucun classeur.
               onPressed: () => push(context, AddScreen(personId: person.id)),
               label: const Text('Ajouter une carte'),
             ),
@@ -53,12 +60,30 @@ class ShelfScreen extends ConsumerWidget {
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(Sober.gutter, 12, 8, 0),
+                padding: const EdgeInsets.fromLTRB(Sober.gutter, 12, Sober.gutter - 12, 0),
                 sliver: SliverList.list(
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: Text('Mes classeurs', style: text.headlineLarge)),
+                        Expanded(
+                          child: empty
+                              ? Text('virtualBinder', style: text.headlineMedium)
+                              : Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Wrap(
+                                    crossAxisAlignment: WrapCrossAlignment.end,
+                                    spacing: 8,
+                                    children: [
+                                      Text(euros(worth), style: text.headlineLarge),
+                                      Padding(
+                                        padding: const EdgeInsets.only(bottom: 6),
+                                        child: Text('aujourd’hui', style: text.bodyMedium!.copyWith(color: Sober.soft)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                        ),
                         IconButton(
                           tooltip: 'Chercher dans mes cartes',
                           icon: const Icon(Icons.search),
@@ -71,6 +96,18 @@ class ShelfScreen extends ConsumerWidget {
                         ),
                       ],
                     ),
+                    if (!empty)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: Text(
+                          [
+                            '$count ${count == 1 ? 'carte' : 'cartes'}',
+                            '${euros(spent)} payés',
+                            if (known.isNotEmpty) '${gained < 0 ? '−' : '+'}${euros(gained.abs())}',
+                          ].join(' · '),
+                          style: text.bodyMedium!.copyWith(color: Sober.soft),
+                        ),
+                      ),
                     if (ref.watch(saveFailedProvider))
                       const Padding(
                         padding: EdgeInsets.only(top: 12, right: 12),
@@ -96,45 +133,27 @@ class ShelfScreen extends ConsumerWidget {
                       ),
                     ],
                     if (!empty) ...[
-                      const SizedBox(height: 18),
-                      // Les chiffres dans une carte blanche ; à la ligne si le texte est agrandi.
-                      Container(
-                        margin: const EdgeInsets.only(right: 12),
-                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
-                        decoration: const BoxDecoration(color: Sober.white, borderRadius: Sober.radius),
-                        child: Wrap(
-                          spacing: 28,
-                          runSpacing: 10,
-                          children: [
-                            _Figure('${cards.owned}', cards.owned == 1 ? 'carte' : 'cartes'),
-                            if (worth > 0) _Figure(euros(worth), 'aujourd’hui'),
-                            _Figure(euros(all.spent), 'payés'),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          OutlinedButton(
-                            onPressed: () => push(context, WantedScreen(personId: person.id)),
-                            child: const Text('À chercher'),
-                          ),
-                          OutlinedButton(
-                            onPressed: () => push(context, StatsScreen(personId: person.id)),
-                            child: const Text('Chiffres'),
-                          ),
+                          _Pill('À chercher', () => push(context, WantedScreen(personId: person.id))),
+                          _Pill('Chiffres', () => push(context, StatsScreen(personId: person.id))),
                         ],
                       ),
+                      const SizedBox(height: 18),
+                      const Padding(padding: EdgeInsets.only(right: 12), child: ShelfTabs()),
                     ],
                   ],
                 ),
               ),
               if (empty)
                 const SliverFillRemaining(hasScrollBody: false, child: _Welcome())
+              else if (aside)
+                AsideCards(items: items, values: values)
               else
-                _Shelves(binders: binders, library: library, loose: loose, personId: person.id),
+                _Shelves(binders: binders, library: library, personId: person.id),
               const SliverToBoxAdapter(child: SizedBox(height: 110)),
             ],
           ),
@@ -144,19 +163,24 @@ class ShelfScreen extends ConsumerWidget {
   }
 }
 
-class _Figure extends StatelessWidget {
-  const new(this.value, this.label);
+/// Un raccourci discret de l'en-tête.
+class _Pill extends StatelessWidget {
+  const new(this.label, this.onTap);
 
-  final String value;
   final String label;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(value, style: Theme.of(context).textTheme.headlineSmall),
-      Text(label, style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: Sober.soft)),
-    ],
+  Widget build(BuildContext context) => OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      minimumSize: const Size(48, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      shape: const StadiumBorder(),
+      side: const BorderSide(color: Sober.line, width: .8),
+      textStyle: Theme.of(context).textTheme.bodyMedium,
+    ),
+    onPressed: onTap,
+    child: Text(label),
   );
 }
 
@@ -183,11 +207,10 @@ class _Welcome extends StatelessWidget {
 }
 
 class _Shelves extends StatelessWidget {
-  const new({required this.binders, required this.library, required this.loose, required this.personId});
+  const new({required this.binders, required this.library, required this.personId});
 
   final List<Binder> binders;
   final Library library;
-  final int loose;
   final String personId;
 
   static const _gap = 6.0;
@@ -209,16 +232,6 @@ class _Shelves extends StatelessWidget {
             ),
             cards: tally.total,
           ),
-      if (loose > 0)
-        (
-          spine: BinderSpine(
-            name: 'Sans classeur',
-            color: const BinderColor('Gris', Sober.soft),
-            count: loose,
-            onTap: () => push(context, BinderScreen.loose(personId: personId)),
-          ),
-          cards: loose,
-        ),
       (spine: _NewSpine(onTap: () => editBinder(context, personId: personId)), cards: 0),
     ];
     return SliverLayoutBuilder(

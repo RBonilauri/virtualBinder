@@ -131,6 +131,20 @@ class CurrentPerson extends Notifier<String> {
   void show(String id) => state = id;
 }
 
+/// Le volet affiché sur l'écran d'accueil.
+enum ShelfTab { collection, aside }
+
+final shelfTabProvider = NotifierProvider<ShelfTabNotifier, ShelfTab>(ShelfTabNotifier.new);
+
+class ShelfTabNotifier extends Notifier<ShelfTab> {
+  @override
+  ShelfTab build() => ShelfTab.collection;
+
+  // Même raison.
+  // ignore: use_setters_to_change_properties
+  void show(ShelfTab tab) => state = tab;
+}
+
 final catalogStoreProvider = Provider((ref) => CatalogStore(ref.watch(filesProvider).catalog, ref.watch(httpProvider)));
 
 typedef CatalogState = ({Catalog catalog, bool busy, bool failed, DateTime? updated});

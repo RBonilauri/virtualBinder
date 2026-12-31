@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +6,6 @@ import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
-import 'package:virtualbinder/domain/shine.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
 import 'package:virtualbinder/features/artist_screen.dart';
@@ -16,7 +14,7 @@ import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/shelf_screen.dart';
 import 'package:virtualbinder/theme/theme.dart';
 import 'package:virtualbinder/widgets/choice.dart';
-import 'package:virtualbinder/widgets/pocket.dart';
+import 'package:virtualbinder/widgets/pocket_grid.dart';
 
 enum _Filter { all, owned, basket, lacking }
 
@@ -78,7 +76,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Supprimer ${binder.name} ?'),
-        content: const Text('Les cartes restent dans ta collection, sous « Sans classeur » si elles ne sont que là.'),
+        content: const Text('Les cartes restent dans ta collection, dans « Hors collection » si elles ne sont que là.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Garder')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
@@ -111,7 +109,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
     final color = binder == null ? Sober.soft : binderColor(binder.color).back;
     return Scaffold(
       appBar: AppBar(
-        title: Text(binder?.name ?? 'Sans classeur'),
+        title: Text(binder?.name ?? 'Hors collection'),
         actions: [
           IconButton(
             tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',
@@ -152,30 +150,12 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         onPressed: () => push(context, AddScreen(personId: binder?.personId ?? widget.personId!, binderId: binder?.id)),
         label: const Text('Ajouter'),
       ),
-      body: LayoutBuilder(
-        builder: (context, box) {
-          // Sur un téléphone, le choix de Pickles ; sur un écran large, autant de colonnes que de place.
-          final chosen = ref.watch(columnsProvider);
-          final shineOn = ref.watch(shineOnProvider);
-          final columns = math.max(chosen, (box.maxWidth / (chosen == 2 ? 220 : 150)).floor());
-          final width = (box.maxWidth - 2 * _side - _gap * (columns - 1)) / columns;
-          final grid = SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
-            crossAxisSpacing: _gap,
-            mainAxisSpacing: 14,
-            mainAxisExtent: pocketHeight(context, width),
-          );
-          SliverGrid pockets(List<Item> list) => SliverGrid.builder(
-            gridDelegate: grid,
-            itemCount: list.length,
-            itemBuilder: (_, i) => Pocket(
-              key: ValueKey(list[i].id),
-              item: list[i],
-              value: values[list[i].id],
-              shine: shineOn ? shineOf(list[i], catalog.card(list[i].catalogId)?.rarity) : Shine.none,
-              number: numberLabel(list[i], catalog.card(list[i].catalogId)),
-              onTap: () => push(context, CardScreen(itemId: list[i].id)),
-            ),
+      body: Builder(
+        builder: (context) {
+          Widget pockets(List<Item> list) => PocketGrid(
+            items: list,
+            values: values,
+            onTap: (item) => push(context, CardScreen(itemId: item.id)),
           );
           return RefreshIndicator(
             onRefresh: () => ref.read(refresherProvider).now(),
@@ -244,13 +224,13 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
                       ),
                     ),
                   ),
-                if (cards.isNotEmpty) _Cards(sliver: pockets(cards)),
+                if (cards.isNotEmpty) pockets(cards),
                 if (objects.isNotEmpty) ...[
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(Sober.gutter, 24, Sober.gutter, 10),
                     sliver: SliverToBoxAdapter(child: Text('Objets', style: text.titleMedium)),
                   ),
-                  _Cards(sliver: pockets(objects)),
+                  pockets(objects),
                 ],
                 const SliverToBoxAdapter(child: SizedBox(height: 110)),
               ],
@@ -260,20 +240,4 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
       ),
     );
   }
-}
-
-const _side = 12.0;
-const _gap = 8.0;
-
-/// Les cartes directement sur le fond, sans page de classeur : toute la largeur pour elles.
-class _Cards extends StatelessWidget {
-  const new({required this.sliver});
-
-  final Widget sliver;
-
-  @override
-  Widget build(BuildContext context) => SliverPadding(
-    padding: const EdgeInsets.symmetric(horizontal: _side),
-    sliver: sliver,
-  );
 }

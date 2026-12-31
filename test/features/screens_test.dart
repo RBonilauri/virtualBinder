@@ -78,11 +78,33 @@ void main() {
     await open(tester, sample());
     expect(find.text('Komiya'), findsOneWidget);
     expect(find.text('1\nsur 3'), findsOneWidget);
-    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    expect(find.text('1 carte · 0,45\u00A0€ payés'), findsOneWidget);
     await tapOn(tester, find.text('Mon frère'));
     expect(find.text('Komiya'), findsNothing);
     expect(find.text('Turbo'), findsOneWidget);
-    expect(find.text('2,50\u00A0€'), findsOneWidget);
+    expect(find.text('1 carte · 2,50\u00A0€ payés'), findsOneWidget);
+  });
+
+  testWidgets('une carte sans classeur est hors collection', (tester) async {
+    final library = sample();
+    const pull = Item(id: '9', personId: 'moi', name: 'Dracaufeu ex', price: 12);
+    final app = await open(
+      tester,
+      Library(people: library.people, binders: library.binders, items: [...library.items, pull]),
+    );
+    // Elle ne compte pas dans la collection.
+    expect(find.text('1 carte · 0,45\u00A0€ payés'), findsOneWidget);
+    expect(find.text('Dracaufeu ex'), findsNothing);
+    await tapOn(tester, find.text('Hors collection'));
+    expect(find.text('Dracaufeu ex'), findsOneWidget);
+    expect(find.text('Komiya'), findsNothing);
+    expect(find.text('1 carte · 12\u00A0€ payés'), findsOneWidget);
+    // Lui donner un classeur la fait passer dans la collection.
+    app.read(libraryProvider.notifier).putItem(pull.copyWith(binderIds: ['b']));
+    await tester.pumpAndSettle();
+    expect(find.text('Dracaufeu ex'), findsNothing);
+    await tapOn(tester, find.text('Collection'));
+    expect(find.text('2 cartes · 12,45\u00A0€ payés'), findsOneWidget);
   });
 
   testWidgets('filtrer ce qui manque dans un classeur', (tester) async {
@@ -263,7 +285,7 @@ void main() {
   testWidgets('tirer l’étagère vers le bas relève les prix', (tester) async {
     var asked = 0;
     final app = await open(tester, sample(), client: _priced(onCard: () => asked++));
-    await tester.fling(find.text('Mes classeurs'), const Offset(0, 400), 1000);
+    await tester.fling(find.text('Chiffres'), const Offset(0, 400), 1000);
     // Les prix se lisent et s'enregistrent dans un vrai fichier : on alterne temps réel
     // et images, le temps que la roue de chargement disparaisse.
     for (var i = 0; i < 20 && find.byType(RefreshProgressIndicator).evaluate().isNotEmpty; i++) {
