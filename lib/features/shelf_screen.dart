@@ -44,7 +44,8 @@ class ShelfScreen extends ConsumerWidget {
     final prices = ref.watch(pricesProvider.select((s) => s.prices));
     final values = {for (final i in items) i.id: ?valueOf(i, prices[i.catalogId])};
     final owned = items.where((i) => i.status == Status.owned).toList();
-    final count = owned.where((i) => !i.isObject).length;
+    // Les doubles comptent : ce sont des cartes en main.
+    final count = owned.where((i) => !i.isObject).fold<int>(0, (n, i) => n + i.quantity);
     final worth = owned.fold<double>(0, (sum, i) => sum + (values[i.id] ?? 0) * i.quantity);
     final spent = Tally.of(items).spent;
     // L'écart ne compte que les cartes dont on connaît le prix payé et la valeur.
@@ -108,6 +109,7 @@ class ShelfScreen extends ConsumerWidget {
                           spent: spent,
                           worth: values.isEmpty ? null : worth,
                           gained: known.isEmpty ? null : gained,
+                          paidCards: known.fold<int>(0, (n, i) => n + i.quantity),
                           onTap: () => push(context, StatsScreen(personId: person.id)),
                         ),
                       ),
@@ -171,7 +173,14 @@ class ShelfScreen extends ConsumerWidget {
 /// Les chiffres de l'en-tête, comme dans le tableur de Pickles : le nombre de cartes en
 /// grand, puis l'achat et la revente côte à côte. Un appui ouvre les chiffres détaillés.
 class _Summary extends StatelessWidget {
-  const new({required this.count, required this.spent, required this.worth, required this.gained, required this.onTap});
+  const new({
+    required this.count,
+    required this.spent,
+    required this.worth,
+    required this.gained,
+    required this.paidCards,
+    required this.onTap,
+  });
 
   final int count;
   final double spent;
@@ -181,6 +190,9 @@ class _Summary extends StatelessWidget {
 
   /// Écart sur les cartes dont on connaît le prix payé et la valeur.
   final double? gained;
+
+  /// Nombre de cartes dont l'écart est connu : seules celles au prix payé noté comptent.
+  final int paidCards;
   final VoidCallback onTap;
 
   @override
@@ -232,7 +244,10 @@ class _Summary extends StatelessWidget {
                   half(
                     'revente',
                     worth == null ? 'non notée' : euros(worth!),
-                    gained == null ? null : '${gained! < 0 ? '−' : '+'}${euros(gained!.abs())}',
+                    gained == null
+                        ? null
+                        : '${gained! < 0 ? '−' : '+'}${euros(gained!.abs())} sur '
+                              '${paidCards == 1 ? 'la carte payée' : 'les $paidCards cartes payées'}',
                   ),
                 ],
               ),

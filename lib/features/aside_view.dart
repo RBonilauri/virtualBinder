@@ -2,13 +2,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/shelf_screen.dart';
 import 'package:virtualbinder/theme/theme.dart';
-import 'package:virtualbinder/widgets/choice.dart';
 import 'package:virtualbinder/widgets/pocket_grid.dart';
 
-enum _Sort { value, gain, recent }
+enum _Sort {
+  name('Par nom'),
+  value('Les plus chères aujourd’hui'),
+  paid('Les plus chères à l’achat'),
+  gain('Celles qui ont le plus monté'),
+  released('Par date de sortie'),
+  recent('Les dernières ajoutées');
+
+  new(this.label);
+  final String label;
+}
 
 /// Un onglet à plat : « Hors collection » (les cartes rangées dans aucun classeur) ou un
 /// onglet créé par Pickles. Les cartes, les plus chères d'abord.
@@ -32,6 +42,12 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
     final values = widget.values;
     final list = [...widget.items];
     switch (_sort) {
+      case _Sort.name:
+        list.sort((a, b) => fold(a.name).compareTo(fold(b.name)));
+      case _Sort.paid:
+        list.sort((a, b) => (b.price ?? -1).compareTo(a.price ?? -1));
+      case _Sort.released:
+        list.sort(ref.read(catalogProvider).byRelease);
       case _Sort.value:
         list.sort((a, b) => (values[b.id] ?? -1).compareTo(values[a.id] ?? -1));
       case _Sort.gain:
@@ -55,24 +71,38 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
     }
     return SliverMainAxisGroup(
       slivers: [
+        // Les mêmes tris que dans un classeur, et le choix 2 ou 3 colonnes.
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(Sober.gutter, 14, Sober.gutter, 14),
+          padding: const EdgeInsets.fromLTRB(Sober.gutter - 8, 6, Sober.gutter - 8, 6),
           sliver: SliverToBoxAdapter(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+            child: Row(
               children: [
-                for (final (value, label) in const [
-                  (_Sort.value, 'Valeur'),
-                  (_Sort.gain, 'Plus monté'),
-                  (_Sort.recent, 'Récentes'),
-                ])
-                  Choice(
-                    label: label,
-                    selected: _sort == value,
-                    onPaper: true,
-                    onTap: () => setState(() => _sort = value),
+                Expanded(
+                  child: PopupMenuButton<_Sort>(
+                    tooltip: 'Trier',
+                    initialValue: _sort,
+                    onSelected: (v) => setState(() => _sort = v),
+                    itemBuilder: (_) => [for (final s in _Sort.values) PopupMenuItem(value: s, child: Text(s.label))],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.sort, color: Sober.soft),
+                            const SizedBox(width: 8),
+                            Flexible(child: Text(_sort.label, style: Theme.of(context).textTheme.bodyLarge)),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
+                ),
+                IconButton(
+                  tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',
+                  icon: Icon(ref.watch(columnsProvider) == 3 ? Icons.grid_view : Icons.view_module_outlined),
+                  onPressed: () => ref.read(columnsProvider.notifier).set(ref.read(columnsProvider) == 3 ? 2 : 3),
+                ),
               ],
             ),
           ),

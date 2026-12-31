@@ -87,7 +87,7 @@ void main() {
 
   testWidgets('une carte sans classeur est hors collection', (tester) async {
     final library = sample();
-    const pull = Item(id: '9', personId: 'moi', name: 'Dracaufeu ex', price: 12);
+    const pull = Item(id: '9', personId: 'moi', name: 'Dracaufeu ex', price: 12, quantity: 2);
     final app = await open(
       tester,
       Library(people: library.people, binders: library.binders, items: [...library.items, pull]),
@@ -98,14 +98,22 @@ void main() {
     await tapOn(tester, find.text('Hors collection').last);
     expect(find.text('Dracaufeu ex'), findsOneWidget);
     expect(find.text('Komiya'), findsNothing);
-    expect(find.text('12\u00A0€'), findsOneWidget);
+    // Les doubles comptent dans le nombre de cartes et dans l'achat.
+    expect(find.text('2'), findsWidgets);
+    expect(find.text('cartes'), findsOneWidget);
+    expect(find.text('24\u00A0€'), findsOneWidget);
     expect(find.text('Hors collection'), findsNWidgets(2));
+    // Mêmes tris que dans un classeur.
+    await tapOn(tester, find.byTooltip('Trier'));
+    expect(find.text('Par date de sortie'), findsWidgets);
+    await tapOn(tester, find.text('Par nom').last);
+    expect(find.text('Par nom'), findsOneWidget);
     // Lui donner un classeur la fait passer dans la collection.
     app.read(libraryProvider.notifier).putItem(pull.copyWith(binderIds: ['b']));
     await tester.pumpAndSettle();
     expect(find.text('Dracaufeu ex'), findsNothing);
     await tapOn(tester, find.text('Collection'));
-    expect(find.text('12,45\u00A0€'), findsOneWidget);
+    expect(find.text('24,45\u00A0€'), findsOneWidget);
     expect(find.text('Ma collection'), findsOneWidget);
   });
 
@@ -319,6 +327,8 @@ void main() {
     expect(app.read(pricesProvider).prices['fr:xy11-50']?.holo, 2);
     expect(find.text('revente'), findsOneWidget);
     expect(find.text('2\u00A0€'), findsOneWidget);
+    // L'écart dit sur quelles cartes il porte.
+    expect(find.text('+1,55\u00A0€ sur la carte payée'), findsOneWidget);
   });
 
   testWidgets('un prix illisible n’est pas enregistré en silence', (tester) async {
