@@ -3,12 +3,12 @@ import 'package:virtualbinder/domain/shelf.dart';
 
 void main() {
   test('un classeur plus rempli est plus large, dans des limites', () {
-    expect(spineWidth(0), 62);
+    expect(spineWidth(0), 64);
     expect(spineWidth(20), lessThan(spineWidth(100)));
     expect(spineWidth(100), lessThan(spineWidth(355)));
-    expect(spineWidth(5000), 104);
+    expect(spineWidth(5000), 77);
     // Le plus gros reste raisonnable à côté du plus petit.
-    expect(spineWidth(5000) / spineWidth(0), lessThan(1.7));
+    expect(spineWidth(5000) / spineWidth(0), lessThan(1.21));
     expect(spineWidth(100, scale: 1.3), closeTo(spineWidth(100) * 1.3, .001));
   });
 

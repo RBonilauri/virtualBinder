@@ -78,11 +78,11 @@ void main() {
     await open(tester, sample());
     expect(find.text('Komiya'), findsOneWidget);
     expect(find.text('1\nsur 3'), findsOneWidget);
-    expect(find.text('1 carte · 0,45\u00A0€ payés'), findsOneWidget);
+    expect(find.text('0,45\u00A0€'), findsOneWidget);
     await tapOn(tester, find.text('Mon frère'));
     expect(find.text('Komiya'), findsNothing);
     expect(find.text('Turbo'), findsOneWidget);
-    expect(find.text('1 carte · 2,50\u00A0€ payés'), findsOneWidget);
+    expect(find.text('2,50\u00A0€'), findsOneWidget);
   });
 
   testWidgets('une carte sans classeur est hors collection', (tester) async {
@@ -93,18 +93,20 @@ void main() {
       Library(people: library.people, binders: library.binders, items: [...library.items, pull]),
     );
     // Elle ne compte pas dans la collection.
-    expect(find.text('1 carte · 0,45\u00A0€ payés'), findsOneWidget);
+    expect(find.text('0,45\u00A0€'), findsOneWidget);
     expect(find.text('Dracaufeu ex'), findsNothing);
-    await tapOn(tester, find.text('Hors collection'));
+    await tapOn(tester, find.text('Hors collection').last);
     expect(find.text('Dracaufeu ex'), findsOneWidget);
     expect(find.text('Komiya'), findsNothing);
-    expect(find.text('1 carte · 12\u00A0€ payés'), findsOneWidget);
+    expect(find.text('12\u00A0€'), findsOneWidget);
+    expect(find.text('Hors collection'), findsNWidgets(2));
     // Lui donner un classeur la fait passer dans la collection.
     app.read(libraryProvider.notifier).putItem(pull.copyWith(binderIds: ['b']));
     await tester.pumpAndSettle();
     expect(find.text('Dracaufeu ex'), findsNothing);
     await tapOn(tester, find.text('Collection'));
-    expect(find.text('2 cartes · 12,45\u00A0€ payés'), findsOneWidget);
+    expect(find.text('12,45\u00A0€'), findsOneWidget);
+    expect(find.text('Ma collection'), findsOneWidget);
   });
 
   testWidgets('filtrer ce qui manque dans un classeur', (tester) async {
@@ -191,8 +193,8 @@ void main() {
     double width(String name) =>
         tester.getSize(find.ancestor(of: find.text(name), matching: find.byType(BinderSpine))).width;
     // Plus large, mais la place libre de la rangée est partagée à parts égales.
-    expect(width('Gros'), greaterThan(width('Petit') * 1.1));
-    expect(width('Gros'), lessThan(width('Petit') * 1.7));
+    expect(width('Gros'), greaterThan(width('Petit')));
+    expect(width('Gros'), lessThan(width('Petit') * 1.21));
   });
 
   testWidgets('les cartes peuvent passer sur deux colonnes, et le choix est gardé', (tester) async {
@@ -287,7 +289,7 @@ void main() {
   testWidgets('tirer l’étagère vers le bas relève les prix', (tester) async {
     var asked = 0;
     final app = await open(tester, sample(), client: _priced(onCard: () => asked++));
-    await tester.fling(find.text('Chiffres'), const Offset(0, 400), 1000);
+    await tester.fling(find.text('achat'), const Offset(0, 400), 1000);
     // Les prix se lisent et s'enregistrent dans un vrai fichier : on alterne temps réel
     // et images, le temps que la roue de chargement disparaisse.
     for (var i = 0; i < 20 && find.byType(RefreshProgressIndicator).evaluate().isNotEmpty; i++) {
@@ -297,7 +299,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(asked, 1);
     expect(app.read(pricesProvider).prices['fr:xy11-50']?.holo, 2);
-    expect(find.text('aujourd’hui'), findsOneWidget);
+    expect(find.text('revente'), findsOneWidget);
+    expect(find.text('2\u00A0€'), findsOneWidget);
   });
 
   testWidgets('un prix illisible n’est pas enregistré en silence', (tester) async {

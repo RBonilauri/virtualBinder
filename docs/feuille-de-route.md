@@ -9,6 +9,7 @@
 - 1.4.0 : classeurs sans page simulée, 2 ou 3 colonnes, bloc « Informations » sur la fiche, tranches de largeur variable.
 - 1.4.1 : reflets plus discrets, bords fondus, réglage « Reflets sur les cartes ».
 - 1.5.0 : volets « Collection » et « Hors collection » (une carte sans classeur est hors collection), en-tête revu, tranches moins écartées.
+- 1.5.1 : en-tête façon tableur (cartes en grand, achat | revente dessous), tranches à 1,2 fois au plus.
 
 ## Règles de prix
 | Version | Prix Cardmarket |

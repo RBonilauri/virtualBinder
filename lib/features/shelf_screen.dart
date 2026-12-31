@@ -64,31 +64,24 @@ class ShelfScreen extends ConsumerWidget {
                 sliver: SliverList.list(
                   children: [
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
-                          child: empty
-                              ? Text('virtualBinder', style: text.headlineMedium)
-                              : Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Wrap(
-                                    crossAxisAlignment: WrapCrossAlignment.end,
-                                    spacing: 8,
-                                    children: [
-                                      Text(euros(worth), style: text.headlineLarge),
-                                      Padding(
-                                        padding: const EdgeInsets.only(bottom: 6),
-                                        child: Text('aujourd’hui', style: text.bodyMedium!.copyWith(color: Sober.soft)),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                          child: Text(
+                            empty ? 'virtualBinder' : (aside ? 'Hors collection' : 'Ma collection'),
+                            style: text.headlineSmall,
+                          ),
                         ),
                         IconButton(
                           tooltip: 'Chercher dans mes cartes',
                           icon: const Icon(Icons.search),
                           onPressed: () => push(context, const SearchScreen()),
                         ),
+                        if (!empty)
+                          IconButton(
+                            tooltip: 'À chercher',
+                            icon: const Icon(Icons.bookmark_border),
+                            onPressed: () => push(context, WantedScreen(personId: person.id)),
+                          ),
                         IconButton(
                           tooltip: 'Options',
                           icon: const Icon(Icons.settings_outlined),
@@ -98,14 +91,13 @@ class ShelfScreen extends ConsumerWidget {
                     ),
                     if (!empty)
                       Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: Text(
-                          [
-                            '$count ${count == 1 ? 'carte' : 'cartes'}',
-                            '${euros(spent)} payés',
-                            if (known.isNotEmpty) '${gained < 0 ? '−' : '+'}${euros(gained.abs())}',
-                          ].join(' · '),
-                          style: text.bodyMedium!.copyWith(color: Sober.soft),
+                        padding: const EdgeInsets.only(top: 10, right: 12),
+                        child: _Summary(
+                          count: count,
+                          spent: spent,
+                          worth: values.isEmpty ? null : worth,
+                          gained: known.isEmpty ? null : gained,
+                          onTap: () => push(context, StatsScreen(personId: person.id)),
                         ),
                       ),
                     if (ref.watch(saveFailedProvider))
@@ -133,15 +125,6 @@ class ShelfScreen extends ConsumerWidget {
                       ),
                     ],
                     if (!empty) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _Pill('À chercher', () => push(context, WantedScreen(personId: person.id))),
-                          _Pill('Chiffres', () => push(context, StatsScreen(personId: person.id))),
-                        ],
-                      ),
                       const SizedBox(height: 18),
                       const Padding(padding: EdgeInsets.only(right: 12), child: ShelfTabs()),
                     ],
@@ -163,25 +146,80 @@ class ShelfScreen extends ConsumerWidget {
   }
 }
 
-/// Un raccourci discret de l'en-tête.
-class _Pill extends StatelessWidget {
-  const new(this.label, this.onTap);
+/// Les chiffres de l'en-tête, comme dans le tableur de Pickles : le nombre de cartes en
+/// grand, puis l'achat et la revente côte à côte. Un appui ouvre les chiffres détaillés.
+class _Summary extends StatelessWidget {
+  const new({required this.count, required this.spent, required this.worth, required this.gained, required this.onTap});
 
-  final String label;
+  final int count;
+  final double spent;
+
+  /// Valeur de revente du jour ; nulle quand aucune carte n'a de prix connu.
+  final double? worth;
+
+  /// Écart sur les cartes dont on connaît le prix payé et la valeur.
+  final double? gained;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(48, 40),
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      shape: const StadiumBorder(),
-      side: const BorderSide(color: Sober.line, width: .8),
-      textStyle: Theme.of(context).textTheme.bodyMedium,
-    ),
-    onPressed: onTap,
-    child: Text(label),
-  );
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final soft = text.bodySmall!.copyWith(color: Sober.soft);
+    Widget half(String label, String value, [String? under]) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        child: Column(
+          children: [
+            Text(label, style: soft),
+            Text(value, style: text.titleMedium, textAlign: TextAlign.center),
+            if (under != null) Text(under, style: soft),
+          ],
+        ),
+      ),
+    );
+    return Material(
+      color: Sober.white,
+      borderRadius: Sober.radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.end,
+                spacing: 6,
+                children: [
+                  Text('$count', style: text.headlineMedium),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(count == 1 ? 'carte' : 'cartes', style: text.bodyMedium!.copyWith(color: Sober.soft)),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, thickness: .5, color: Sober.hair),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  half('achat', euros(spent)),
+                  const VerticalDivider(width: 1, thickness: .5, color: Sober.hair),
+                  half(
+                    'revente',
+                    worth == null ? 'non notée' : euros(worth!),
+                    gained == null ? null : '${gained! < 0 ? '−' : '+'}${euros(gained!.abs())}',
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Welcome extends StatelessWidget {

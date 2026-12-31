@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 /// Largeur naturelle d'une tranche de classeur, en points, selon son nombre de cartes :
 /// elle grandit comme la racine carrée, pour qu'un gros classeur soit plus large qu'un petit
-/// sans écraser les autres. Entre 62 (vide) et 104 (environ 420 cartes et plus) : au plus
-/// 1,7 fois la plus petite.
-double spineWidth(int cards, {double scale = 1}) => (56 + 2.3 * math.sqrt(cards)).clamp(62.0, 104.0) * scale;
+/// sans écraser les autres. Entre 64 (vide) et 77 (environ 350 cartes et plus) : au plus
+/// 1,2 fois la plus petite, choix de Pickles.
+double spineWidth(int cards, {double scale = 1}) => (60 + .9 * math.sqrt(cards)).clamp(64.0, 77.0) * scale;
 
 /// Une rangée d'étagère : les classeurs qu'elle porte et la largeur donnée à chacun.
 typedef ShelfRow = ({List<int> indexes, List<double> widths});
