@@ -14,11 +14,12 @@ import 'package:virtualbinder/widgets/choice.dart';
 import 'package:virtualbinder/widgets/pocket.dart';
 
 /// Une carte du catalogue, prête à ranger.
-Item itemFromCatalog(CatalogCard card, {required String personId, String? binderId}) => Item(
+Item itemFromCatalog(CatalogCard card, {required String personId, String? binderId, String? listId}) => Item(
   id: newId(),
   personId: personId,
   name: card.name,
   binderIds: [?binderId],
+  listIds: [?listId],
   setName: card.set.fullName,
   number: card.number,
   catalogId: card.key,
@@ -350,6 +351,29 @@ class _ItemFormState extends ConsumerState<ItemForm> {
                 TextButton(onPressed: _newBinder, child: const Text('Nouveau classeur')),
               ],
             ),
+            if (ref.watch(libraryProvider).listsOf(_item.personId) case final lists when lists.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text('Dans quels onglets ?', style: text.titleMedium),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final l in lists)
+                    Choice(
+                      label: l.name,
+                      selected: _item.listIds.contains(l.id),
+                      onTap: () => change(
+                        _item.copyWith(
+                          listIds: _item.listIds.contains(l.id)
+                              ? _item.listIds.where((id) => id != l.id).toList()
+                              : [..._item.listIds, l.id],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
             if (!_item.isObject) ...[
               const SizedBox(height: 20),
               ChoiceGroup<String>(

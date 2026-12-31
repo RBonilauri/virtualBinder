@@ -29,10 +29,18 @@ class ShelfScreen extends ConsumerWidget {
     final library = ref.watch(libraryProvider);
     final person = library.person(ref.watch(currentPersonProvider));
     final binders = library.bindersOf(person.id);
-    final tab = ref.watch(shelfTabProvider);
-    final aside = tab == ShelfTab.aside;
-    // Une carte rangée dans aucun classeur est hors collection.
-    final items = library.itemsOf(person.id).where((i) => i.binderIds.isEmpty == aside).toList();
+    final lists = library.listsOf(person.id);
+    final chosen = ref.watch(shelfTabProvider);
+    // Un onglet supprimé, ou celui d'une autre personne : retour à la collection.
+    final tab = chosen == asideTab || lists.any((l) => l.id == chosen) ? chosen : collectionTab;
+    final list = library.list(tab);
+    final flat = tab != collectionTab;
+    final items = switch (tab) {
+      collectionTab => library.itemsOf(person.id).where((i) => i.binderIds.isNotEmpty).toList(),
+      // Une carte rangée dans aucun classeur est hors collection.
+      asideTab => library.itemsOf(person.id).where((i) => i.binderIds.isEmpty).toList(),
+      _ => library.itemsInList(tab).where((i) => i.personId == person.id).toList(),
+    };
     final prices = ref.watch(pricesProvider.select((s) => s.prices));
     final values = {for (final i in items) i.id: ?valueOf(i, prices[i.catalogId])};
     final owned = items.where((i) => i.status == Status.owned).toList();
@@ -48,8 +56,9 @@ class ShelfScreen extends ConsumerWidget {
       floatingActionButton: empty
           ? null
           : FloatingActionButton.extended(
-              // Depuis « Hors collection », la carte n'entre dans aucun classeur.
-              onPressed: () => push(context, AddScreen(personId: person.id)),
+              // Depuis « Hors collection », la carte n'entre dans aucun classeur ; depuis un
+              // onglet à soi, elle y entre d'office.
+              onPressed: () => push(context, AddScreen(personId: person.id, listId: list?.id)),
               label: const Text('Ajouter une carte'),
             ),
       body: SafeArea(
@@ -67,7 +76,9 @@ class ShelfScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            empty ? 'virtualBinder' : (aside ? 'Hors collection' : 'Ma collection'),
+                            empty
+                                ? 'virtualBinder'
+                                : (list?.name ?? (tab == asideTab ? 'Hors collection' : 'Ma collection')),
                             style: text.headlineSmall,
                           ),
                         ),
@@ -126,15 +137,26 @@ class ShelfScreen extends ConsumerWidget {
                     ],
                     if (!empty) ...[
                       const SizedBox(height: 18),
-                      const Padding(padding: EdgeInsets.only(right: 12), child: ShelfTabs()),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: ShelfTabs(current: tab, lists: lists, personId: person.id),
+                      ),
                     ],
                   ],
                 ),
               ),
               if (empty)
                 const SliverFillRemaining(hasScrollBody: false, child: _Welcome())
-              else if (aside)
-                AsideCards(items: items, values: values)
+              else if (flat)
+                AsideCards(
+                  key: ValueKey(tab),
+                  items: items,
+                  values: values,
+                  empty: list == null
+                      ? 'Ici vont les cartes que tu as sans les collectionner : sorties de booster, bonnes affaires… '
+                            'Ajoute-en une, ou retire une carte de ses classeurs depuis sa fiche.'
+                      : 'Aucune carte dans « ${list.name} ». Ajoute-en une, ou coche cet onglet sur la fiche d’une carte.',
+                )
               else
                 _Shelves(binders: binders, library: library, personId: person.id),
               const SliverToBoxAdapter(child: SizedBox(height: 110)),

@@ -59,6 +59,8 @@ class LibraryNotifier extends Notifier<Library> {
   void putBinder(Binder binder) => _commit(state.putBinder(binder));
   void putPerson(Person person) => _commit(state.putPerson(person));
   void removeBinder(String id) => _commit(state.removeBinder(id));
+  void putList(CardList list) => _commit(state.putList(list));
+  void removeList(String id) => _commit(state.removeList(id));
   void giveBinder(String id, String personId) => _commit(state.giveBinder(id, personId));
   void addItems(List<Item> items) => _commit(state.copyWith(items: [...state.items, ...items]));
 
@@ -131,18 +133,20 @@ class CurrentPerson extends Notifier<String> {
   void show(String id) => state = id;
 }
 
-/// Le volet affiché sur l'écran d'accueil.
-enum ShelfTab { collection, aside }
+/// Les deux onglets fixes de l'accueil ; les autres portent l'identifiant d'une liste.
+const collectionTab = 'collection';
+const asideTab = 'hors-collection';
 
-final shelfTabProvider = NotifierProvider<ShelfTabNotifier, ShelfTab>(ShelfTabNotifier.new);
+/// L'onglet affiché sur l'écran d'accueil.
+final shelfTabProvider = NotifierProvider<ShelfTabNotifier, String>(ShelfTabNotifier.new);
 
-class ShelfTabNotifier extends Notifier<ShelfTab> {
+class ShelfTabNotifier extends Notifier<String> {
   @override
-  ShelfTab build() => ShelfTab.collection;
+  String build() => collectionTab;
 
   // Même raison.
   // ignore: use_setters_to_change_properties
-  void show(ShelfTab tab) => state = tab;
+  void show(String tab) => state = tab;
 }
 
 final catalogStoreProvider = Provider((ref) => CatalogStore(ref.watch(filesProvider).catalog, ref.watch(httpProvider)));

@@ -213,6 +213,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                     ('État', item.condition),
                     ('Exemplaires', '${item.quantity}'),
                     ('Classeurs', binders.map((b) => b.name).join(', ')),
+                    ('Onglets', [for (final id in item.listIds) ?library.list(id)?.name].join(', ')),
                     if (item.addedAt case final date?) ('Ajoutée le', longDate(date)),
                   ],
                 ),

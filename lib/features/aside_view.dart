@@ -10,13 +10,16 @@ import 'package:virtualbinder/widgets/pocket_grid.dart';
 
 enum _Sort { value, gain, recent }
 
-/// Le volet « Hors collection » : les cartes rangées dans aucun classeur (sorties de
-/// booster, bonnes affaires…), à plat, les plus chères d'abord.
+/// Un onglet à plat : « Hors collection » (les cartes rangées dans aucun classeur) ou un
+/// onglet créé par Pickles. Les cartes, les plus chères d'abord.
 class AsideCards extends ConsumerStatefulWidget {
-  const new({required this.items, required this.values, super.key});
+  const new({required this.items, required this.values, required this.empty, super.key});
 
   final List<Item> items;
   final Map<String, double> values;
+
+  /// Ce qu'on dit quand l'onglet est vide.
+  final String empty;
 
   @override
   ConsumerState<AsideCards> createState() => _AsideCardsState();
@@ -45,14 +48,9 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
   @override
   Widget build(BuildContext context) {
     if (widget.items.isEmpty) {
-      return const SliverPadding(
-        padding: EdgeInsets.fromLTRB(Sober.gutter, 20, Sober.gutter, 0),
-        sliver: SliverToBoxAdapter(
-          child: Text(
-            'Ici vont les cartes que tu as sans les collectionner : sorties de booster, bonnes affaires… '
-            'Ajoute-en une, ou retire une carte de ses classeurs depuis sa fiche.',
-          ),
-        ),
+      return SliverPadding(
+        padding: const EdgeInsets.fromLTRB(Sober.gutter, 20, Sober.gutter, 0),
+        sliver: SliverToBoxAdapter(child: Text(widget.empty)),
       );
     }
     return SliverMainAxisGroup(
@@ -89,46 +87,127 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
   }
 }
 
-/// Collection ou hors collection : deux boutons côte à côte, juste au-dessus du contenu.
+/// Les onglets de l'accueil, juste au-dessus du contenu : Collection, Hors collection, puis
+/// ceux de Pickles. Un appui long sur l'un des siens le renomme ou le supprime ; « + » en
+/// crée un. Ils défilent de côté quand ils ne tiennent pas sur la largeur.
 class ShelfTabs extends ConsumerWidget {
-  const new({super.key});
+  const new({required this.current, required this.lists, required this.personId, super.key});
+
+  final String current;
+  final List<CardList> lists;
+  final String personId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tab = ref.watch(shelfTabProvider);
+    final tabs = [(collectionTab, 'Collection'), (asideTab, 'Hors collection'), for (final l in lists) (l.id, l.name)];
+    final style = Theme.of(context).textTheme.titleSmall!;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: const BoxDecoration(color: Sober.chip, borderRadius: Sober.radius),
-      child: Row(
-        children: [
-          for (final (value, label) in const [(ShelfTab.collection, 'Collection'), (ShelfTab.aside, 'Hors collection')])
-            Expanded(
-              child: Semantics(
-                selected: tab == value,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final (id, label) in tabs)
+              Semantics(
+                selected: current == id,
                 button: true,
                 child: Material(
-                  color: tab == value ? Sober.white : Colors.transparent,
+                  color: current == id ? Sober.white : Colors.transparent,
                   borderRadius: const BorderRadius.all(Radius.circular(8)),
                   child: InkWell(
                     borderRadius: const BorderRadius.all(Radius.circular(8)),
-                    onTap: () => ref.read(shelfTabProvider.notifier).show(value),
+                    onTap: () => ref.read(shelfTabProvider.notifier).show(id),
+                    onLongPress: lists.any((l) => l.id == id) ? () => _manage(context, ref, id) : null,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44),
-                      child: Center(
-                        child: Text(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.titleSmall!
-                              .copyWith(color: tab == value ? Sober.ink : Sober.soft),
+                      constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(label, style: style.copyWith(color: current == id ? Sober.ink : Sober.soft)),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
+            IconButton(
+              tooltip: 'Nouvel onglet',
+              icon: const Icon(Icons.add, color: Sober.soft),
+              onPressed: () => _create(context, ref),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
+
+  Future<void> _create(BuildContext context, WidgetRef ref) async {
+    final name = await _askName(context, title: 'Nouvel onglet');
+    if (name == null) return;
+    final list = CardList(id: newId(), personId: personId, name: name);
+    ref.read(libraryProvider.notifier).putList(list);
+    ref.read(shelfTabProvider.notifier).show(list.id);
+  }
+
+  Future<void> _manage(BuildContext context, WidgetRef ref, String id) async {
+    final list = ref.read(libraryProvider).list(id);
+    if (list == null) return;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: const Text('Renommer'), onTap: () => Navigator.pop(context, 'renommer')),
+            ListTile(title: const Text('Supprimer'), onTap: () => Navigator.pop(context, 'supprimer')),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (choice == 'renommer') {
+      final name = await _askName(context, title: 'Renommer', initial: list.name);
+      if (name != null) ref.read(libraryProvider.notifier).putList(list.copyWith(name: name));
+    } else if (choice == 'supprimer') {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text('Supprimer « ${list.name} » ?'),
+          content: const Text('Les cartes restent dans ta collection et dans leurs classeurs.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Garder')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
+          ],
+        ),
+      );
+      if (sure == true) ref.read(libraryProvider.notifier).removeList(id);
+    }
+  }
+}
+
+/// Demande un nom ; null si l'on annule ou s'il est vide.
+Future<String?> _askName(BuildContext context, {required String title, String initial = ''}) async {
+  final field = TextEditingController(text: initial);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: field,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(labelText: 'Nom', hintText: 'À vendre, Prêtées…'),
+        onSubmitted: (v) => Navigator.pop(context, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        FilledButton(onPressed: () => Navigator.pop(context, field.text), child: const Text('Créer')),
+      ],
+    ),
+  );
+  field.dispose();
+  final clean = name?.trim() ?? '';
+  return clean.isEmpty ? null : clean;
 }

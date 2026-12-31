@@ -38,6 +38,25 @@ void main() {
     }
   });
 
+  test('onglets : aller-retour, ancien format lu, suppression sans perte de carte', () {
+    final tagged = library
+        .putList(const CardList(id: 'v', personId: 'moi', name: 'À vendre'))
+        .putItem(library.item('1')!.copyWith(listIds: ['v']));
+    final json = jsonEncode(tagged.toJson());
+    final back = Library.fromJson(jsonDecode(json));
+    expect(jsonEncode(back.toJson()), json);
+    expect(back.itemsInList('v').map((i) => i.id), ['1']);
+    // Une sauvegarde d'avant les onglets se lit toujours.
+    final old = library.toJson()
+      ..['format'] = 1
+      ..remove('lists');
+    expect(Library.fromJson(jsonDecode(jsonEncode(old))).lists, isEmpty);
+    final removed = tagged.removeList('v');
+    expect(removed.lists, isEmpty);
+    expect(removed.item('1')!.listIds, isEmpty);
+    expect(removed.items.length, tagged.items.length);
+  });
+
   test('le panier ne compte ni comme possédé ni comme dépensé', () {
     final tally = Tally.of(library.itemsIn('a'));
     expect((tally.owned, tally.total, tally.spent), (1, 2, 4.0));

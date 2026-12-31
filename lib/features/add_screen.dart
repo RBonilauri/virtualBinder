@@ -13,10 +13,13 @@ import 'package:virtualbinder/widgets/pocket.dart';
 
 /// Cherche une carte dans le catalogue, puis ouvre sa fiche à remplir.
 class AddScreen extends ConsumerStatefulWidget {
-  const new({required this.personId, this.binderId, super.key});
+  const new({required this.personId, this.binderId, this.listId, super.key});
 
   final String personId;
   final String? binderId;
+
+  /// L'onglet d'où l'on ajoute : la carte y entre d'office.
+  final String? listId;
 
   @override
   ConsumerState<AddScreen> createState() => _AddScreenState();
@@ -54,6 +57,7 @@ class _AddScreenState extends ConsumerState<AddScreen> {
     personId: widget.personId,
     name: _query.text.trim(),
     binderIds: [?widget.binderId],
+    listIds: [?widget.listId],
     objectType: objectType,
   );
 
@@ -131,7 +135,14 @@ class _AddScreenState extends ConsumerState<AddScreen> {
               itemCount: _found.length,
               itemBuilder: (_, i) => CatalogRow(
                 card: _found[i],
-                onTap: () => _open(itemFromCatalog(_found[i], personId: widget.personId, binderId: widget.binderId)),
+                onTap: () => _open(
+                  itemFromCatalog(
+                    _found[i],
+                    personId: widget.personId,
+                    binderId: widget.binderId,
+                    listId: widget.listId,
+                  ),
+                ),
               ),
             ),
           ),

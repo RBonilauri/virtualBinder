@@ -109,6 +109,24 @@ void main() {
     expect(find.text('Ma collection'), findsOneWidget);
   });
 
+  testWidgets('un onglet à soi : créé, rempli, et ses propres chiffres', (tester) async {
+    final app = await open(tester, sample());
+    await tapOn(tester, find.byTooltip('Nouvel onglet'));
+    await tester.enterText(find.byType(TextField), 'À vendre');
+    await tapOn(tester, find.text('Créer'));
+    final list = app.read(libraryProvider).lists.single;
+    expect(list.name, 'À vendre');
+    expect(find.text('À vendre'), findsNWidgets(2));
+    expect(find.textContaining('Aucune carte dans « À vendre »'), findsOneWidget);
+    // Une carte de classeur peut aussi être dans l'onglet.
+    app.read(libraryProvider.notifier).putItem(app.read(libraryProvider).item('1')!.copyWith(listIds: [list.id]));
+    await tester.pumpAndSettle();
+    expect(find.text('Lugulabre'), findsOneWidget);
+    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    await tapOn(tester, find.text('Collection'));
+    expect(find.text('Komiya'), findsOneWidget);
+  });
+
   testWidgets('filtrer ce qui manque dans un classeur', (tester) async {
     await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
     expect(find.text('Lombre'), findsOneWidget);

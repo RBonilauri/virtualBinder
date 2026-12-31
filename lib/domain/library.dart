@@ -93,6 +93,23 @@ class Binder {
   };
 }
 
+/// Un onglet de l'accueil créé par Pickles (« À vendre », « Prêtées »…) : une liste de
+/// cartes à plat. Une carte y entre par une étiquette et peut rester dans ses classeurs.
+class CardList {
+  const new({required this.id, required this.personId, required this.name});
+
+  factory fromJson(Map<String, dynamic> j) =>
+      CardList(id: j['id'] as String, personId: j['person'] as String, name: j['name'] as String);
+
+  final String id;
+  final String personId;
+  final String name;
+
+  CardList copyWith({String? name}) => CardList(id: id, personId: personId, name: name ?? this.name);
+
+  Map<String, dynamic> toJson() => {'id': id, 'person': personId, 'name': name};
+}
+
 /// Une carte, ou un objet (carte postale, peluche…) quand [objectType] est rempli.
 class Item {
   const new({
@@ -100,6 +117,7 @@ class Item {
     required this.personId,
     required this.name,
     this.binderIds = const [],
+    this.listIds = const [],
     this.status = Status.owned,
     this.setName = '',
     this.number = '',
@@ -123,6 +141,7 @@ class Item {
     personId: j['person'] as String,
     name: j['name'] as String,
     binderIds: (j['binders'] as List? ?? const []).cast<String>(),
+    listIds: (j['lists'] as List? ?? const []).cast<String>(),
     status: Status.values.asNameMap()[j['status']] ?? Status.missing,
     setName: j['set'] as String? ?? '',
     number: j['number'] as String? ?? '',
@@ -145,6 +164,9 @@ class Item {
   final String personId;
   final String name;
   final List<String> binderIds;
+
+  /// Les onglets où Pickles a rangé cette carte, en plus de ses classeurs.
+  final List<String> listIds;
   final Status status;
   final String setName;
   final String number;
@@ -181,6 +203,7 @@ class Item {
     String? personId,
     String? name,
     List<String>? binderIds,
+    List<String>? listIds,
     Status? status,
     String? setName,
     String? number,
@@ -201,6 +224,7 @@ class Item {
     personId: personId ?? this.personId,
     name: name ?? this.name,
     binderIds: binderIds ?? this.binderIds,
+    listIds: listIds ?? this.listIds,
     status: status ?? this.status,
     setName: setName ?? this.setName,
     number: number ?? this.number,
@@ -224,6 +248,7 @@ class Item {
     'person': personId,
     'name': name,
     'binders': binderIds,
+    if (listIds.isNotEmpty) 'lists': listIds,
     'status': status.name,
     if (setName.isNotEmpty) 'set': setName,
     if (number.isNotEmpty) 'number': number,
@@ -268,7 +293,7 @@ class Tally {
 
 /// Tout ce que l'app enregistre. Immuable : chaque geste en fabrique une nouvelle version.
 class Library {
-  const new({required this.people, this.binders = const [], this.items = const []});
+  const new({required this.people, this.binders = const [], this.items = const [], this.lists = const []});
 
   factory empty() => const Library(
     people: [Person(id: 'moi', name: 'Moi')],
@@ -289,6 +314,8 @@ class Library {
         people: read('people', Person.fromJson),
         binders: read('binders', Binder.fromJson),
         items: read('items', Item.fromJson),
+        // Format 1 : pas encore d'onglets.
+        lists: source['lists'] == null ? const [] : read('lists', CardList.fromJson),
       );
       if (library.people.isEmpty) throw const FormatException('Cette sauvegarde est vide.');
       return library;
@@ -297,11 +324,12 @@ class Library {
     }
   }
 
-  static const format = 1;
+  static const format = 2;
 
   final List<Person> people;
   final List<Binder> binders;
   final List<Item> items;
+  final List<CardList> lists;
 
   Person person(String id) => people.firstWhereOrNull((p) => p.id == id) ?? people.first;
   Binder? binder(String id) => binders.firstWhereOrNull((b) => b.id == id);
@@ -309,6 +337,9 @@ class Library {
 
   List<Binder> bindersOf(String personId) => binders.where((b) => b.personId == personId).toList();
   List<Item> itemsOf(String personId) => items.where((i) => i.personId == personId).toList();
+  List<CardList> listsOf(String personId) => lists.where((l) => l.personId == personId).toList();
+  CardList? list(String id) => lists.firstWhereOrNull((l) => l.id == id);
+  List<Item> itemsInList(String listId) => items.where((i) => i.listIds.contains(listId)).toList();
   List<Item> itemsIn(String binderId) => items.where((i) => i.binderIds.contains(binderId)).toList();
 
   /// La ligne « cherchée » ou « au panier » que cette carte vient remplir, s'il y en a une.
@@ -347,11 +378,25 @@ class Library {
     return count.keys.sortedBy<num>((n) => -count[n]!);
   }
 
-  Library copyWith({List<Person>? people, List<Binder>? binders, List<Item>? items}) =>
-      Library(people: people ?? this.people, binders: binders ?? this.binders, items: items ?? this.items);
+  Library copyWith({List<Person>? people, List<Binder>? binders, List<Item>? items, List<CardList>? lists}) => Library(
+    people: people ?? this.people,
+    binders: binders ?? this.binders,
+    items: items ?? this.items,
+    lists: lists ?? this.lists,
+  );
 
   Library putItem(Item item) => copyWith(items: _put(items, item, (i) => i.id == item.id));
   Library putBinder(Binder binder) => copyWith(binders: _put(binders, binder, (b) => b.id == binder.id));
+  Library putList(CardList list) => copyWith(lists: _put(lists, list, (l) => l.id == list.id));
+
+  /// Les cartes restent : seule l'étiquette de l'onglet disparaît.
+  Library removeList(String id) => copyWith(
+    lists: lists.where((l) => l.id != id).toList(),
+    items: [
+      for (final i in items) i.listIds.contains(id) ? i.copyWith(listIds: i.listIds.where((l) => l != id).toList()) : i,
+    ],
+  );
+
   Library putPerson(Person person) => copyWith(people: _put(people, person, (p) => p.id == person.id));
 
   Library removeItem(String id) => copyWith(items: items.where((i) => i.id != id).toList());
@@ -387,5 +432,6 @@ class Library {
     'people': [for (final p in people) p.toJson()],
     'binders': [for (final b in binders) b.toJson()],
     'items': [for (final i in items) i.toJson()],
+    'lists': [for (final l in lists) l.toJson()],
   };
 }
