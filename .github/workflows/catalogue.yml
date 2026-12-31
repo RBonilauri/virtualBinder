@@ -5,6 +5,7 @@ on:
     - cron: "17 2 * * *"
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - tool/catalogue/**
       - .github/workflows/catalogue.yml
@@ -24,7 +25,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: python -m unittest test_build -v
+      - run: python -m unittest test_build test_prices -v
         working-directory: tool/catalogue
       - name: Reprendre le catalogue précédent
         run: |
@@ -33,6 +34,9 @@ jobs:
             git archive FETCH_HEAD | tar x -C out
           fi
       - run: python tool/catalogue/build.py out
+      # Prix Cardmarket de la nuit ; en cas d'échec, ceux d'hier restent.
+      - run: python tool/catalogue/prices.py out
+        continue-on-error: true
       # Branche à un seul commit : le dépôt ne grossit pas chaque nuit.
       - name: Publier
         working-directory: out

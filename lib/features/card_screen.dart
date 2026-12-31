@@ -182,7 +182,9 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                               '${share < 1 ? ', état ${item.condition} : ${(share * 100).round()} %' : ''}'
                         : market == null
                         ? 'Prix Cardmarket pas encore relevé'
-                        : 'Pas de prix Cardmarket pour cette version',
+                        : market.known
+                        ? 'Pas de prix Cardmarket pour cette version'
+                        : 'Cardmarket : prix inconnu pour cette carte',
                     style: text.bodySmall,
                   ),
                 ],

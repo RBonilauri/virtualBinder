@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:virtualbinder/data/catalog_store.dart';
 import 'package:virtualbinder/domain/library.dart';
 
-/// Tendance Cardmarket d'une carte, relevée par TCGdex.
+/// Tendance Cardmarket d'une carte : relevé de la nuit, ou TCGdex à défaut.
 class MarketPrice {
   const new({required this.at, this.normal, this.holo});
 
@@ -29,6 +30,9 @@ class MarketPrice {
     VersionKind.reverse => holo,
     VersionKind.other => null,
   };
+
+  /// Faux quand on ne connaît aucun prix pour la carte, quelle que soit la version.
+  bool get known => normal != null || holo != null;
 
   Map<String, dynamic> toJson() => {'at': at.toIso8601String(), 'normal': normal, 'holo': holo};
 }
@@ -87,10 +91,44 @@ class PriceStore {
 
   bool isFresh(MarketPrice? price) => price != null && _now().difference(price.at) < maxAge;
 
+  /// Le relevé Cardmarket de la nuit, lu une fois par jour : {id TCGdex: [normale, reverse]}.
+  Future<Map<String, List<double?>>>? _guide;
+  DateTime? _guideAt;
+
+  Future<Map<String, List<double?>>> _nightly() {
+    if (_guide == null || _guideAt == null || _now().difference(_guideAt!) >= maxAge) {
+      _guideAt = _now();
+      _guide = _readGuide();
+    }
+    return _guide!;
+  }
+
+  Future<Map<String, List<double?>>> _readGuide() async {
+    try {
+      final response = await client.get(Uri.parse('$catalogUrl/prix.json.gz')).timeout(const Duration(seconds: 40));
+      if (response.statusCode != 200) return const {};
+      final json = jsonDecode(utf8.decode(gzip.decode(response.bodyBytes))) as Map<String, dynamic>;
+      double? number(Object? v) => v is num && v > 0 ? v.toDouble() : null;
+      return {
+        for (final MapEntry(:key, :value) in (json['prices'] as Map<String, dynamic>).entries)
+          key: [for (final v in value as List) number(v)],
+      };
+    } on Object {
+      // Sans relevé, on demande carte par carte à TCGdex, comme avant.
+      return const {};
+    }
+  }
+
+  /// Le prix d'une carte : celui du relevé Cardmarket de la nuit quand il la connaît,
+  /// sinon celui que TCGdex donne pour la carte.
   Future<MarketPrice> fetch(String key) async {
     final cut = key.indexOf(':');
     // Cardmarket ne sépare pas les langues : FR et EN ont le même prix.
     final lang = key.startsWith('fr:') ? 'en' : key.substring(0, cut);
+    if (lang == 'en') {
+      final row = (await _nightly())[key.substring(cut + 1)];
+      if (row != null && row.length == 2) return MarketPrice(at: _now(), normal: row[0], holo: row[1]);
+    }
     final id = Uri.encodeComponent(key.substring(cut + 1));
     final response = await client
         .get(Uri.parse('https://api.tcgdex.net/v2/$lang/cards/$id'))

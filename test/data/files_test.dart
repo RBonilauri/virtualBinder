@@ -152,6 +152,8 @@ void main() {
     final store = PriceStore(
       files.prices,
       MockClient((request) async {
+        // Pas de relevé de la nuit : on demande à TCGdex.
+        if (request.url.path.endsWith('prix.json.gz')) return http.Response('', 404);
         expect(request.url.path, '/v2/en/cards/xy11-50');
         return http.Response(
           jsonEncode({
@@ -175,6 +177,41 @@ void main() {
     await store.save({'fr:xy11-50': price});
     expect(store.isFresh((await store.load())['fr:xy11-50']), true);
     expect(store.isFresh(MarketPrice(at: DateTime(2026, 12))), false);
+  });
+
+  test('prix : le relevé de la nuit passe avant TCGdex', () async {
+    final asked = <String>[];
+    final guide = gzip.encode(
+      utf8.encode(
+        jsonEncode({
+          'date': '2026-12-31',
+          'prices': {
+            'xy9-115': [230.34, 26.1],
+          },
+        }),
+      ),
+    );
+    final store = PriceStore(
+      files.prices,
+      MockClient((request) async {
+        asked.add(request.url.path);
+        if (request.url.path.endsWith('prix.json.gz')) return http.Response.bytes(guide, 200);
+        return http.Response(
+          jsonEncode({
+            'pricing': {'cardmarket': null},
+          }),
+          200,
+        );
+      }),
+      now: () => DateTime(2026, 12, 31),
+    );
+    expect((await store.fetch('fr:xy9-115')).of(one), 230.34);
+    expect((await store.fetch('en:xy9-115')).of(one.copyWith(variant: 'Reverse')), 26.1);
+    // Le relevé n'est lu qu'une fois ; une carte qu'il ne connaît pas va chez TCGdex.
+    final missing = await store.fetch('fr:xy9-27');
+    expect(missing.known, false);
+    expect(asked.where((p) => p.endsWith('prix.json.gz')).length, 1);
+    expect(asked.last, '/v2/en/cards/xy9-27');
   });
 
   test('release GitHub', () {
