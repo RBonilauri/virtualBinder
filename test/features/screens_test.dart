@@ -190,7 +190,9 @@ void main() {
     await tester.pumpAndSettle();
     double width(String name) =>
         tester.getSize(find.ancestor(of: find.text(name), matching: find.byType(BinderSpine))).width;
-    expect(width('Gros'), greaterThan(width('Petit') * 1.3));
+    // Plus large, mais la place libre de la rangée est partagée à parts égales.
+    expect(width('Gros'), greaterThan(width('Petit') * 1.1));
+    expect(width('Gros'), lessThan(width('Petit') * 1.7));
   });
 
   testWidgets('les cartes peuvent passer sur deux colonnes, et le choix est gardé', (tester) async {
