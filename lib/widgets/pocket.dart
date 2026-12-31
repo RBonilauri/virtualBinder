@@ -63,7 +63,7 @@ class Pocket extends StatelessWidget {
                       children: [
                         if (owned) ...[
                           CardPicture(item: item),
-                          ShineLayer(shine: shine, strength: .5),
+                          if (shine != Shine.none) ShineLayer(shine: shine, strength: .5),
                         ] else ...[
                           Opacity(
                             opacity: item.status == Status.basket ? .45 : .16,

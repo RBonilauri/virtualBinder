@@ -154,7 +154,11 @@ void main() {
     final before = layer().light;
     tilt.add(AccelerometerEvent(-4, 9, 0, DateTime(2026)));
     await tester.pump();
+    await tester.pump();
     expect(layer().light.dx, greaterThan(before.dx));
+    await tester.drag(find.byType(ShineCard), const Offset(-40, 0));
+    await tester.pump();
+    expect(layer().light, isNot(before));
   });
 
   testWidgets('dans le classeur, seules les cartes possédées brillent, sans bouger', (tester) async {

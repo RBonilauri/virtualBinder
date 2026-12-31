@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/shine.dart';
+import 'package:virtualbinder/widgets/shine.dart';
 
 void main() {
   Item card({String variant = '', String object = ''}) =>
@@ -27,5 +28,11 @@ void main() {
 
   test('un objet ne brille pas', () {
     expect(shineOf(card(variant: 'Holo', object: 'peluche'), 'Hyper rare'), Shine.none);
+  });
+
+  test('la lumière suit l’inclinaison, sans sortir de la carte', () {
+    expect(lightFromTilt(0, 5), const Offset(.5, .5));
+    expect(lightFromTilt(-4, 5).dx, 1);
+    expect(lightFromTilt(40, -40), Offset.zero);
   });
 }

@@ -48,7 +48,7 @@ class ShineCard extends ConsumerStatefulWidget {
 class _ShineCardState extends ConsumerState<ShineCard> {
   Offset _light = const Offset(.35, .25);
   StreamSubscription<AccelerometerEvent>? _tilt;
-  DateTime _touched = DateTime(0);
+  bool _finger = false;
 
   @override
   void didChangeDependencies() {
@@ -70,14 +70,13 @@ class _ShineCardState extends ConsumerState<ShineCard> {
   }
 
   void _onTilt(AccelerometerEvent e) {
-    // Le doigt a la priorité un court instant après l'avoir levé.
-    if (!mounted || DateTime.now().difference(_touched) < const Duration(seconds: 2)) return;
-    final target = Offset((.5 - e.x / 8).clamp(0, 1), (.5 + (e.y - 5) / 8).clamp(0, 1));
-    setState(() => _light = Offset.lerp(_light, target, .25)!);
+    // Tant que le doigt est sur la carte, c'est lui qui guide le reflet.
+    if (!mounted || _finger) return;
+    setState(() => _light = Offset.lerp(_light, lightFromTilt(e.x, e.y), .25)!);
   }
 
   void _onFinger(Offset local, Size size) {
-    _touched = DateTime.now();
+    _finger = true;
     setState(() => _light = Offset((local.dx / size.width).clamp(0, 1), (local.dy / size.height).clamp(0, 1)));
   }
 
@@ -94,6 +93,8 @@ class _ShineCardState extends ConsumerState<ShineCard> {
       builder: (context, box) => GestureDetector(
         onPanDown: (d) => _onFinger(d.localPosition, box.biggest),
         onPanUpdate: (d) => _onFinger(d.localPosition, box.biggest),
+        onPanEnd: (_) => _finger = false,
+        onPanCancel: () => _finger = false,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -105,6 +106,10 @@ class _ShineCardState extends ConsumerState<ShineCard> {
     );
   }
 }
+
+/// Où tombe la lumière selon l'inclinaison (gravité en m/s² sur x et y) : téléphone tenu
+/// droit devant soi, le reflet est au centre ; penché à gauche, il part à droite.
+Offset lightFromTilt(double x, double y) => Offset((.5 - x / 8).clamp(0.0, 1.0), (.5 + (y - 5) / 8).clamp(0.0, 1.0));
 
 class _ShinePainter extends CustomPainter {
   const new(this.shine, this.light, this.strength);
