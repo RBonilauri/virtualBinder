@@ -11,6 +11,7 @@
 - 1.5.0 : volets « Collection » et « Hors collection » (une carte sans classeur est hors collection), en-tête revu, tranches moins écartées.
 - 1.5.1 : en-tête façon tableur (cartes en grand, achat | revente dessous), tranches à 1,2 fois au plus.
 - 1.6.0 : prix depuis le guide Cardmarket chaque nuit (cartes en double comme M-Léviator EX full art comprises), message juste quand une carte n'a aucun prix.
+- 1.7.0 : onglets à soi en plus de Collection et Hors collection (listes de cartes à plat, « À vendre », « Prêtées »…).
 
 ## Règles de prix
 | Version | Prix Cardmarket |
