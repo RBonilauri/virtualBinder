@@ -1,0 +1,50 @@
+name: sonde
+on:
+  push:
+    branches: [sonde-prix]
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          python3 - <<'PY'
+          import json, urllib.request, collections
+          UA = {"User-Agent": "virtualBinder"}
+          def get(url):
+              with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                  return json.load(r)
+          CM = "https://downloads.s3.cardmarket.com/productCatalog/"
+          singles = get(CM + "productList/products_singles_6.json")
+          guide = get(CM + "priceGuide/price_guide_6.json")
+          print("SINGLES keys", list(singles.keys()))
+          prods = singles.get("products", [])
+          print("N", len(prods)); print(json.dumps(prods[:3], ensure_ascii=False))
+          print("GUIDE keys", list(guide.keys()), len(guide.get("priceGuides", [])))
+          print(json.dumps(guide.get("priceGuides", [])[:2]))
+          g = {p["idProduct"]: p for p in guide.get("priceGuides", [])}
+          for p in prods:
+              if "Gyarados" in p.get("name", "") and "EX" in p.get("name", ""):
+                  print("GYA", json.dumps(p, ensure_ascii=False), json.dumps(g.get(p["idProduct"])))
+          for lang in ["en", "fr"]:
+              try:
+                  c = get(f"https://api.tcgdex.net/v2/{lang}/cards/xy9-115")
+                  print("TCGDEX", lang, json.dumps(c.get("pricing"), ensure_ascii=False)[:800], c.get("variants"), c.get("rarity"))
+              except Exception as e:
+                  print("TCGDEX ERR", lang, e)
+          # Combien de cartes TCGdex ont un idProduct ? Échantillon : quelques sets
+          for sid in ["xy9", "swsh4", "sv03.5", "base1", "sm12"]:
+              s = get(f"https://api.tcgdex.net/v2/en/sets/{sid}")
+              ids = [c["id"] for c in s["cards"]][:400]
+              have = 0; total = 0
+              for cid in ids[::5]:
+                  total += 1
+                  try:
+                      c = get(f"https://api.tcgdex.net/v2/en/cards/{cid}")
+                      cm = (c.get("pricing") or {}).get("cardmarket") or {}
+                      if cm.get("idProduct"): have += 1
+                  except Exception as e:
+                      print("ERR", cid, e)
+              print("SET", sid, have, "/", total)
+          exp = collections.Counter(p.get("idExpansion") for p in prods)
+          print("EXPANSIONS", len(exp))
+          PY
