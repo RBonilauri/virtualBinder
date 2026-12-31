@@ -15,6 +15,7 @@
 - 1.7.1 : doubles comptés dans le nombre de cartes, écart de l'en-tête expliqué, tris des classeurs dans les onglets à plat.
 - 1.7.2 : « Hors collection » sans les cartes rangées dans un onglet à soi.
 - 1.8.0 : tri « Les plus rares » dans les classeurs et les onglets.
+- 1.8.1 : recherche, nom exact d'abord (« N » de la Collection Classique 30ᵉ Anniversaire était noyée sous les noms en N).
 
 ## Règles de prix
 | Version | Prix Cardmarket |
@@ -41,9 +42,10 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 2. Deuxième source d'images pour FR/EN : TCGdex, puis image EN TCGdex, puis pokemontcg.io.
 3. Prix des versions à part (Ball via l'extension Additionals, Trick or Trade via son extension) : le relevé nocturne existe depuis la 1.6.0, reste la table d'extensions spéciales. En attente d'une vérification de Pickles sur Cardmarket : la sonde du 2026-12-30 trouve pour Black Bolt une extension de 175 produits avec deux versions par carte (Victini 012 : 0,06 € puis 8,87 €), pour Trick or Trade 2022 une extension de 30 produits (Nosferapti BST 089 : 0,23 €), et pour Évolutions Prismatiques une seule version supplémentaire par carte. Prévu : une table d'extensions Cardmarket spéciales tenue dans le dépôt et validée par Pickles.
 4. Relier en un geste : sur une carte non reliée, la fiche propose les cartes du catalogue de même extension et même numéro, à confirmer d'un appui.
-5. Images de remplacement JA/ID/TH depuis la version internationale (même Pokémon, même illustrateur), avec mention.
-6. Formulaire à la main sans photo obligatoire.
-7. Sous-titre de fiche qui répète le numéro.
+5. Images des rééditions sans image (Collection Classique 30ᵉ Anniversaire : aucune image chez TCGdex) depuis la carte d'origine.
+6. Images de remplacement JA/ID/TH depuis la version internationale (même Pokémon, même illustrateur), avec mention.
+7. Formulaire à la main sans photo obligatoire.
+8. Sous-titre de fiche qui répète le numéro.
 
 ## Hors collection
 Livré en 1.5.0 : volet à plat ; depuis la 1.7.1, mêmes tris que les classeurs. Pistes : vendre depuis ce volet (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout.

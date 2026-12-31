@@ -47,6 +47,27 @@ void main() {
     expect(smallCatalog.search('  '), isEmpty);
   });
 
+  test('un nom exact passe avant les noms qui commencent pareil', () {
+    final catalog = Catalog([
+      LangCatalog.fromJson({
+        'lang': 'fr',
+        'sets': [
+          ['bw1', 'Noir & Blanc', 'bw', 'Noir & Blanc', '2011-04-25'],
+          ['30th-c', 'Collection Classique 30e Anniversaire', 'me', 'Méga-Évolution', '2026-09-16'],
+        ],
+        'illustrators': <String>[],
+        'rarities': <String>[],
+        'cards': [
+          for (var i = 1; i <= 150; i++) [0, '$i', 'Noctali $i', -1, -1, 0],
+          [1, '021', 'N', -1, -1, 0],
+          [1, '022', 'Nostenfert G', -1, -1, 0],
+        ],
+      }),
+    ]);
+    expect(catalog.search('n').first.name, 'N');
+    expect(catalog.search('n 30').first.name, 'N');
+  });
+
   test('date de sortie d’une carte : celle de son extension', () {
     expect(smallCatalog.releasedOf('fr:xy11-50'), DateTime(2016, 8, 3));
     expect(smallCatalog.releasedOf('fr:inconnue-1'), isNull);

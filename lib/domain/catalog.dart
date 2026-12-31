@@ -259,22 +259,32 @@ class Catalog {
   }
 
   /// Recherche par nom, illustrateur, extension ou numéro ; tous les mots doivent y être.
+  /// Les cartes qui contiennent tous les mots cherchés (nom, extension, illustrateur ou
+  /// numéro). Les noms exacts d'abord (« N » avant « Noctali »), puis les noms qui commencent
+  /// par le premier mot entier, puis par ses premières lettres, puis le reste ; dans chaque
+  /// groupe, l'ordre du catalogue.
   List<CatalogCard> search(String query, {Set<String> inLangs = const {'fr'}, int limit = 120}) {
     final words = fold(query).split(' ').where((w) => w.isNotEmpty).toList();
     if (words.isEmpty) return const [];
-    final start = <CatalogCard>[];
-    final rest = <CatalogCard>[];
+    final whole = words.join(' ');
+    final tiers = [<CatalogCard>[], <CatalogCard>[], <CatalogCard>[], <CatalogCard>[]];
     for (final lang in inLangs) {
       for (final card in langs[lang]?.cards ?? const <CatalogCard>[]) {
         final name = fold(card.name);
         final all = '$name ${fold(card.set.fullName)} ${fold(illustratorOf(card.key) ?? '')}';
         final number = foldNumber(card.number);
         if (!words.every((w) => all.contains(w) || number == foldNumber(w))) continue;
-        (name.startsWith(words.first) ? start : rest).add(card);
-        if (start.length >= limit) return start;
+        final tier = name == whole || name == words.first
+            ? 0
+            : name.startsWith('${words.first} ')
+            ? 1
+            : name.startsWith(words.first)
+            ? 2
+            : 3;
+        tiers[tier].add(card);
       }
     }
-    return [...start, ...rest].take(limit).toList();
+    return tiers.expand((t) => t).take(limit).toList();
   }
 
   List<CatalogCard> byIllustrator(String illustrator, {required Set<String> inLangs}) {
