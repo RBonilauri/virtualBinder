@@ -117,6 +117,18 @@ class OptionsScreen extends ConsumerWidget {
               ),
             OutlinedButton(onPressed: () => _editPerson(context, ref, null), child: const Text('Ajouter quelqu’un')),
           ]),
+          section('Affichage', [
+            Material(
+              color: Sober.white,
+              borderRadius: Sober.radius,
+              child: SwitchListTile(
+                title: const Text('Reflets sur les cartes'),
+                subtitle: const Text('Holo, reverse, or… selon la brillance de la carte'),
+                value: ref.watch(shineOnProvider),
+                onChanged: (on) => ref.read(shineOnProvider.notifier).set(on: on),
+              ),
+            ),
+          ]),
           section('Sauvegarde', [
             const Text(
               'Ta collection n’est que sur ce téléphone. Envoie-toi une sauvegarde de temps en temps, sur Drive ou par mail.',

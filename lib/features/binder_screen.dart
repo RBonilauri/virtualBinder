@@ -156,6 +156,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
         builder: (context, box) {
           // Sur un téléphone, le choix de Pickles ; sur un écran large, autant de colonnes que de place.
           final chosen = ref.watch(columnsProvider);
+          final shineOn = ref.watch(shineOnProvider);
           final columns = math.max(chosen, (box.maxWidth / (chosen == 2 ? 220 : 150)).floor());
           final width = (box.maxWidth - 2 * _side - _gap * (columns - 1)) / columns;
           final grid = SliverGridDelegateWithFixedCrossAxisCount(
@@ -171,7 +172,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               key: ValueKey(list[i].id),
               item: list[i],
               value: values[list[i].id],
-              shine: shineOf(list[i], catalog.card(list[i].catalogId)?.rarity),
+              shine: shineOn ? shineOf(list[i], catalog.card(list[i].catalogId)?.rarity) : Shine.none,
               number: numberLabel(list[i], catalog.card(list[i].catalogId)),
               onTap: () => push(context, CardScreen(itemId: list[i].id)),
             ),

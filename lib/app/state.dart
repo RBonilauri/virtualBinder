@@ -231,27 +231,48 @@ class PricesNotifier extends Notifier<PriceState> {
 /// Nombre de colonnes des classeurs sur un téléphone : 3, ou 2 pour des cartes plus grandes.
 final columnsProvider = NotifierProvider<ColumnsNotifier, int>(ColumnsNotifier.new);
 
+/// Les réglages de l'app, gardés dans un petit fichier ; illisible ou absent : valeurs par défaut.
+Map<String, Object?> _readSettings(File file) {
+  try {
+    return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  } on Object {
+    return {};
+  }
+}
+
+/// Le fichier fait quelques octets : on l'écrit tout de suite, sans attendre.
+void _writeSetting(File file, String key, Object value) {
+  try {
+    file.writeAsStringSync(jsonEncode({..._readSettings(file), key: value}));
+  } on FileSystemException {
+    // Le réglage vaut pour cette fois ; il reviendra à sa valeur par défaut au prochain lancement.
+  }
+}
+
 class ColumnsNotifier extends Notifier<int> {
   File get _file => ref.read(filesProvider).settings;
 
   @override
-  int build() {
-    try {
-      final saved = (jsonDecode(_file.readAsStringSync()) as Map<String, dynamic>)['colonnes'];
-      return saved == 2 ? 2 : 3;
-    } on Object {
-      return 3;
-    }
-  }
+  int build() => _readSettings(_file)['colonnes'] == 2 ? 2 : 3;
 
-  /// Le fichier fait quelques octets : on l'écrit tout de suite, sans attendre.
   void set(int columns) {
     state = columns == 2 ? 2 : 3;
-    try {
-      _file.writeAsStringSync(jsonEncode({'colonnes': state}));
-    } on FileSystemException {
-      // Le réglage vaut pour cette fois ; il reviendra à 3 colonnes au prochain lancement.
-    }
+    _writeSetting(_file, 'colonnes', state);
+  }
+}
+
+/// Reflets sur les cartes, allumés par défaut.
+final shineOnProvider = NotifierProvider<ShineOnNotifier, bool>(ShineOnNotifier.new);
+
+class ShineOnNotifier extends Notifier<bool> {
+  File get _file => ref.read(filesProvider).settings;
+
+  @override
+  bool build() => _readSettings(_file)['reflets'] != false;
+
+  void set({required bool on}) {
+    state = on;
+    _writeSetting(_file, 'reflets', on);
   }
 }
 

@@ -8,7 +8,7 @@ import 'package:sensors_plus/sensors_plus.dart';
 import 'package:virtualbinder/domain/shine.dart';
 
 /// Où se trouve l'illustration sur une carte, en moyenne (fraction de la largeur et de la hauteur).
-const _art = Rect.fromLTWH(.08, .11, .84, .42);
+const _art = Rect.fromLTWH(.075, .1, .85, .46);
 
 /// Le reflet d'une carte, à poser par-dessus son image. [light] va de (0, 0) en haut à gauche
 /// à (1, 1) en bas à droite ; [strength] de 0 (rien) à 1 (plein effet).
@@ -119,15 +119,13 @@ class _ShinePainter extends CustomPainter {
   final double strength;
 
   static const _rainbow = [
-    Color(0x00FFFFFF),
-    Color(0xFFFF6B6B),
-    Color(0xFFFFD36B),
-    Color(0xFF6BFF9E),
-    Color(0xFF6BC8FF),
-    Color(0xFFC56BFF),
-    Color(0x00FFFFFF),
+    Color(0xFFFF7A7A),
+    Color(0xFFFFE07A),
+    Color(0xFF7AFFB0),
+    Color(0xFF7AD0FF),
+    Color(0xFFC88AFF),
+    Color(0xFFFF7A7A),
   ];
-  static const _stops = [0.0, .2, .35, .5, .65, .8, 1.0];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -139,74 +137,128 @@ class _ShinePainter extends CustomPainter {
       _art.height * size.height,
     );
     final spot = Offset(light.dx * size.width, light.dy * size.height);
-    canvas
-      ..save()
-      ..clipPath(_region(card, art));
-    switch (shine) {
-      case Shine.none:
-        break;
-      case Shine.holo || Shine.reverse:
-        _rainbowBand(canvas, card, .55);
-        _glare(canvas, card, spot, .5);
-      case Shine.fullArt:
-        _lines(canvas, card, .12);
-        _rainbowBand(canvas, card, .5);
-        _glare(canvas, card, spot, .45);
-      case Shine.gold:
-        _sparkles(canvas, card, spot, const Color(0xFFFFE7A0), 9, .9);
-        _band(canvas, card, const [Color(0x00FFD86B), Color(0xFFFFD86B), Color(0xFFFFF2C2), Color(0x00FFD86B)], .5);
-        _glare(canvas, card, spot, .4);
-      case Shine.cosmos:
-        _sparkles(canvas, art, spot, Colors.white, 7, 1);
-        _rainbowBand(canvas, card, .4);
-      case Shine.pokeBall || Shine.masterBall:
-        _balls(canvas, card, shine == Shine.masterBall ? const Color(0xFFB49AE6) : Colors.white);
-        _rainbowBand(canvas, card, .45);
-        _glare(canvas, card, spot, .35);
+    final region = _region(card, art);
+    // Deux couches : les couleurs en « incrustation », qui teintent sans blanchir l'image, puis
+    // l'éclat de la lumière en « superposition », discret. Chacune est fondue sur ses bords, pour
+    // qu'un cadre d'illustration un peu décalé ne dessine pas un rectangle net.
+    _layer(canvas, card, region, size, BlendMode.overlay, () {
+      switch (shine) {
+        case Shine.none:
+          break;
+        case Shine.holo || Shine.reverse || Shine.cosmos || Shine.pokeBall || Shine.masterBall:
+          _rainbowBands(canvas, card, .55);
+        case Shine.fullArt:
+          _lines(canvas, card, .18);
+          _rainbowBands(canvas, card, .5);
+        case Shine.gold:
+          _goldBands(canvas, card, .6);
+      }
+    });
+    _layer(canvas, card, region, size, BlendMode.screen, () {
+      switch (shine) {
+        case Shine.none:
+          break;
+        case Shine.holo || Shine.reverse || Shine.fullArt:
+          _glare(canvas, card, spot, .3);
+        case Shine.gold:
+          _sparkles(canvas, card, spot, const Color(0xFFFFE7A0), 9, .9);
+          _glare(canvas, card, spot, .25);
+        case Shine.cosmos:
+          _sparkles(canvas, art, spot, Colors.white, 7, .9);
+          _glare(canvas, card, spot, .2);
+        case Shine.pokeBall || Shine.masterBall:
+          _balls(canvas, card, shine == Shine.masterBall ? const Color(0xFFB49AE6) : Colors.white);
+          _glare(canvas, card, spot, .2);
+      }
+    });
+  }
+
+  /// Dessine [draw] dans une couche mélangée à l'image par [blend], gardée seulement dans
+  /// [region] avec des bords fondus.
+  void _layer(Canvas canvas, Rect card, Path? region, Size size, BlendMode blend, void Function() draw) {
+    canvas.saveLayer(card, Paint()..blendMode = blend);
+    draw();
+    if (region != null) {
+      canvas.drawPath(
+        region,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..color = Colors.white
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.shortestSide * .025),
+      );
     }
     canvas.restore();
   }
 
-  /// La zone qui brille : l'illustration, le cadre seul, ou toute la carte.
-  Path _region(Rect card, Rect art) => switch (shine) {
+  /// La zone qui brille : l'illustration, le cadre seul, ou toute la carte (null).
+  Path? _region(Rect card, Rect art) => switch (shine) {
     Shine.holo || Shine.cosmos => Path()..addRect(art),
     Shine.reverse ||
     Shine.pokeBall ||
     Shine.masterBall => Path.combine(PathOperation.difference, Path()..addRect(card), Path()..addRect(art)),
-    _ => Path()..addRect(card),
+    _ => null,
   };
 
-  Paint _screen(double alpha) => Paint()
-    ..blendMode = BlendMode.screen
-    ..color = Colors.white.withValues(alpha: (alpha * strength).clamp(0, 1));
+  double _alpha(double alpha) => (alpha * strength).clamp(0.0, 1.0);
 
-  void _band(Canvas canvas, Rect card, List<Color> colors, double alpha) {
-    // Une bande diagonale qui glisse avec la lumière.
-    final shift = (light.dx + light.dy - 1) * card.width;
-    final from = card.topLeft + Offset(shift - card.width * .3, 0);
-    final to = card.bottomRight + Offset(shift + card.width * .3, 0);
-    final stops = [for (var i = 0; i < colors.length; i++) i / (colors.length - 1)];
-    canvas.drawRect(card, _screen(alpha)..shader = ui.Gradient.linear(from, to, colors, stops));
-  }
-
-  void _rainbowBand(Canvas canvas, Rect card, double alpha) {
-    final shift = (light.dx + light.dy - 1) * card.width;
-    final from = card.topLeft + Offset(shift - card.width * .3, 0);
-    final to = card.bottomRight + Offset(shift + card.width * .3, 0);
-    canvas.drawRect(card, _screen(alpha)..shader = ui.Gradient.linear(from, to, _rainbow, _stops));
-  }
-
-  void _glare(Canvas canvas, Rect card, Offset spot, double alpha) {
-    final radius = card.shortestSide * .7;
+  /// Des bandes arc-en-ciel en diagonale, répétées, qui glissent avec la lumière.
+  void _rainbowBands(Canvas canvas, Rect card, double alpha) {
+    final period = card.width * .7;
+    final shift = (light.dx * .8 + light.dy * .4) * period * 2;
+    final from = card.topLeft + Offset(shift, 0);
+    final to = from + Offset(period, period * .6);
     canvas.drawRect(
       card,
-      _screen(alpha)..shader = ui.Gradient.radial(spot, radius, const [Color(0xCCFFFFFF), Color(0x00FFFFFF)]),
+      Paint()
+        ..color = Colors.white.withValues(alpha: _alpha(alpha))
+        ..shader = ui.Gradient.linear(
+          from,
+          to,
+          [for (final c in _rainbow) c.withValues(alpha: _alpha(alpha))],
+          null,
+          TileMode.mirror,
+        ),
+    );
+  }
+
+  void _goldBands(Canvas canvas, Rect card, double alpha) {
+    final period = card.width * .8;
+    final shift = (light.dx + light.dy * .5) * period * 2;
+    final from = card.topLeft + Offset(shift, 0);
+    canvas.drawRect(
+      card,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          from,
+          from + Offset(period, period * .6),
+          [
+            const Color(0xFFB8860B).withValues(alpha: _alpha(alpha)),
+            const Color(0xFFFFF2C2).withValues(alpha: _alpha(alpha)),
+            const Color(0xFFD4A017).withValues(alpha: _alpha(alpha)),
+          ],
+          null,
+          TileMode.mirror,
+        ),
+    );
+  }
+
+  /// L'éclat de la lumière : une tache douce, jamais un voile sur toute la carte.
+  void _glare(Canvas canvas, Rect card, Offset spot, double alpha) {
+    canvas.drawRect(
+      card,
+      Paint()
+        ..shader = ui.Gradient.radial(spot, card.shortestSide * .45, [
+          Colors.white.withValues(alpha: _alpha(alpha)),
+          Colors.white.withValues(alpha: 0),
+        ]),
     );
   }
 
   void _lines(Canvas canvas, Rect card, double alpha) {
-    final paint = _screen(alpha)..strokeWidth = 1.2;
-    for (var x = -card.height; x < card.width; x += 6) {
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: _alpha(alpha))
+      ..strokeWidth = 1;
+    for (var x = -card.height; x < card.width; x += 5) {
       canvas.drawLine(Offset(x, card.bottom), Offset(x + card.height, card.top), paint);
     }
   }
@@ -214,17 +266,14 @@ class _ShinePainter extends CustomPainter {
   /// Des points qui scintillent plus fort près de la lumière, toujours aux mêmes places.
   void _sparkles(Canvas canvas, Rect area, Offset spot, Color color, double step, double alpha) {
     final random = math.Random(7);
-    final reach = area.longestSide * .6;
+    final reach = area.longestSide * .5;
     for (var y = area.top; y < area.bottom; y += step) {
       for (var x = area.left; x < area.right; x += step) {
         final at = Offset(x + random.nextDouble() * step, y + random.nextDouble() * step);
+        final size = .5 + random.nextDouble();
         final near = 1 - ((at - spot).distance / reach).clamp(0.0, 1.0);
         if (near <= 0) continue;
-        canvas.drawCircle(
-          at,
-          .6 + random.nextDouble() * 1.2,
-          _screen(alpha * near)..color = color.withValues(alpha: alpha * near * strength),
-        );
+        canvas.drawCircle(at, size, Paint()..color = color.withValues(alpha: _alpha(alpha * near)));
       }
     }
   }
@@ -232,8 +281,8 @@ class _ShinePainter extends CustomPainter {
   void _balls(Canvas canvas, Rect card, Color color) {
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = color.withValues(alpha: .45 * strength);
+      ..strokeWidth = 1
+      ..color = color.withValues(alpha: _alpha(.3));
     final step = card.width / 9;
     for (var y = card.top + step / 2; y < card.bottom; y += step) {
       for (var x = card.left + step / 2; x < card.right; x += step) {

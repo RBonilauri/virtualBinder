@@ -106,7 +106,9 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                       label: 'Image de ${item.name}',
                       image: true,
                       child: ShineCard(
-                        shine: shineOf(item, ref.watch(catalogProvider).card(item.catalogId)?.rarity),
+                        shine: ref.watch(shineOnProvider)
+                            ? shineOf(item, ref.watch(catalogProvider).card(item.catalogId)?.rarity)
+                            : Shine.none,
                         child: CardPicture(item: item, large: true),
                       ),
                     ),
