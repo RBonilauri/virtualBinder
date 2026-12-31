@@ -131,6 +131,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Lugulabre'), findsOneWidget);
     expect(find.text('0,45\u00A0€'), findsOneWidget);
+    // Une carte sans classeur rangée dans un onglet à soi n'est plus « hors collection ».
+    app.read(libraryProvider.notifier).putItem(Item(id: '8', personId: 'moi', name: 'Zoroark', listIds: [list.id]));
+    await tapOn(tester, find.text('Hors collection'));
+    expect(find.text('Zoroark'), findsNothing);
+    await tapOn(tester, find.text('À vendre').last);
+    expect(find.text('Zoroark'), findsOneWidget);
     await tapOn(tester, find.text('Collection'));
     expect(find.text('Komiya'), findsOneWidget);
   });

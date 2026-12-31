@@ -37,8 +37,8 @@ class ShelfScreen extends ConsumerWidget {
     final flat = tab != collectionTab;
     final items = switch (tab) {
       collectionTab => library.itemsOf(person.id).where((i) => i.binderIds.isNotEmpty).toList(),
-      // Une carte rangée dans aucun classeur est hors collection.
-      asideTab => library.itemsOf(person.id).where((i) => i.binderIds.isEmpty).toList(),
+      // Hors collection : ni dans un classeur, ni dans un onglet à soi.
+      asideTab => library.itemsOf(person.id).where((i) => i.binderIds.isEmpty && i.listIds.isEmpty).toList(),
       _ => library.itemsInList(tab).where((i) => i.personId == person.id).toList(),
     };
     final prices = ref.watch(pricesProvider.select((s) => s.prices));
