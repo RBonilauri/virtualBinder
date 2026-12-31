@@ -116,7 +116,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
           IconButton(
             tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',
             icon: Icon(ref.watch(columnsProvider) == 3 ? Icons.grid_view : Icons.view_module_outlined),
-            onPressed: () => unawaited(ref.read(columnsProvider.notifier).set(ref.read(columnsProvider) == 3 ? 2 : 3)),
+            onPressed: () => ref.read(columnsProvider.notifier).set(ref.read(columnsProvider) == 3 ? 2 : 3),
           ),
           PopupMenuButton<_Sort>(
             tooltip: 'Trier',
