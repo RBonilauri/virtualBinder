@@ -6,12 +6,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/files.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/main.dart';
 import 'package:virtualbinder/widgets/card_picture.dart';
+import 'package:virtualbinder/widgets/shine.dart';
 
 final smallCatalog = Catalog([
   LangCatalog.fromJson({
@@ -69,6 +71,7 @@ Future<ProviderContainer> open(
   Size size = const Size(390, 844),
   double textScale = 1,
   MockClient? client,
+  Stream<AccelerometerEvent>? tilt,
 }) async {
   tester.view
     ..physicalSize = size * 2
@@ -84,6 +87,7 @@ Future<ProviderContainer> open(
       initialLibraryProvider.overrideWithValue(library),
       httpProvider.overrideWithValue(client ?? MockClient((_) async => http.Response('', 500))),
       networkPictureProvider.overrideWithValue((_, fallback) => fallback),
+      tiltProvider.overrideWithValue(() => tilt ?? const Stream.empty()),
       catalogStateProvider.overrideWith(() => _FixedCatalog(catalog ?? smallCatalog)),
     ],
   );
@@ -100,7 +104,7 @@ Future<ProviderContainer> open(
 
 Future<void> loadFonts() async {
   final font = FontLoader('InstrumentSans')
-    ..addFont(File('assets/fonts/InstrumentSans.ttf').readAsBytes().then((b) => ByteData.sublistView(b)));
+    ..addFont(File('assets/fonts/InstrumentSans.ttf').readAsBytes().then(ByteData.sublistView));
   await font.load();
 }
 

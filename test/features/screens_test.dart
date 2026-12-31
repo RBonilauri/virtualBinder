@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/shine.dart';
 import 'package:virtualbinder/features/add_screen.dart';
 import 'package:virtualbinder/features/artist_screen.dart';
 import 'package:virtualbinder/features/binder_screen.dart';
@@ -13,6 +16,7 @@ import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/options_screen.dart';
 import 'package:virtualbinder/features/stats_screen.dart';
 import 'package:virtualbinder/features/wanted_screen.dart';
+import 'package:virtualbinder/widgets/shine.dart';
 
 import 'harness.dart';
 
@@ -133,6 +137,33 @@ void main() {
     expect((card.status, card.price, card.originLabel), (Status.owned, 3.2, 'Collec de Léa'));
     expect(card.binderIds, ['a', 'b']);
     expect((card.ref, card.note), ('STS 50', 'Bonus'));
+  });
+
+  testWidgets('la reverse brille sur la fiche et suit l’inclinaison', (tester) async {
+    final tilt = StreamController<AccelerometerEvent>();
+    addTearDown(tilt.close);
+    await open(
+      tester,
+      sample(),
+      home: const CardScreen(itemId: '1'),
+      tilt: tilt.stream,
+    );
+    await tester.pumpAndSettle();
+    ShineLayer layer() => tester.widget<ShineLayer>(find.byType(ShineLayer));
+    expect(layer().shine, Shine.reverse);
+    final before = layer().light;
+    tilt.add(AccelerometerEvent(-4, 9, 0, DateTime(2026)));
+    await tester.pump();
+    expect(layer().light.dx, greaterThan(before.dx));
+  });
+
+  testWidgets('dans le classeur, seules les cartes possédées brillent, sans bouger', (tester) async {
+    await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
+    await tester.pumpAndSettle();
+    final layers = tester.widgetList<ShineLayer>(find.byType(ShineLayer)).toList();
+    expect(layers.map((l) => l.shine), [Shine.reverse]);
+    expect(layers.single.strength, .5);
+    expect(find.byType(ShineCard), findsNothing);
   });
 
   testWidgets('la fiche montre le prix payé, la valeur du jour et l’écart', (tester) async {

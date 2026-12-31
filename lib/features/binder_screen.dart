@@ -4,6 +4,7 @@ import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/shine.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/add_screen.dart';
 import 'package:virtualbinder/features/artist_screen.dart';
@@ -160,6 +161,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               key: ValueKey(list[i].id),
               item: list[i],
               value: values[list[i].id],
+              shine: shineOf(list[i], catalog.card(list[i].catalogId)?.rarity),
               onTap: () => push(context, CardScreen(itemId: list[i].id)),
             ),
           );

@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/shine.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/binder_screen.dart';
 import 'package:virtualbinder/features/item_form.dart';
@@ -14,6 +15,7 @@ import 'package:virtualbinder/theme/theme.dart';
 import 'package:virtualbinder/widgets/card_picture.dart';
 import 'package:virtualbinder/widgets/choice.dart';
 import 'package:virtualbinder/widgets/pocket.dart';
+import 'package:virtualbinder/widgets/shine.dart';
 
 class CardScreen extends ConsumerStatefulWidget {
   const new({required this.itemId, super.key});
@@ -109,7 +111,10 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                     child: Semantics(
                       label: 'Image de ${item.name}',
                       image: true,
-                      child: CardPicture(item: item, large: true),
+                      child: ShineCard(
+                        shine: shineOf(item, ref.watch(catalogProvider).card(item.catalogId)?.rarity),
+                        child: CardPicture(item: item, large: true),
+                      ),
                     ),
                   ),
                 ),

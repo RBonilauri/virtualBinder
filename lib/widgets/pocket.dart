@@ -1,15 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/domain/library.dart';
+import 'package:virtualbinder/domain/shine.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/theme/theme.dart';
 import 'package:virtualbinder/widgets/card_picture.dart';
+import 'package:virtualbinder/widgets/shine.dart';
 
 /// Une carte se tient en 63 × 88 mm.
 const cardRatio = 63 / 88;
 
 /// Une pochette : en couleur si la carte est là, estompée au panier, vide si elle manque.
 class Pocket extends StatelessWidget {
-  const new({required this.item, required this.onTap, this.value, super.key});
+  const new({required this.item, required this.onTap, this.value, this.shine = Shine.none, super.key});
+
+  /// Un éclat fixe et léger : animé, il ralentirait le défilement du classeur.
+  final Shine shine;
 
   final Item item;
   final VoidCallback onTap;
@@ -56,9 +61,10 @@ class Pocket extends StatelessWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (owned)
-                          CardPicture(item: item)
-                        else ...[
+                        if (owned) ...[
+                          CardPicture(item: item),
+                          ShineLayer(shine: shine, strength: .5),
+                        ] else ...[
                           Opacity(
                             opacity: item.status == Status.basket ? .45 : .16,
                             child: CardPicture(item: item),

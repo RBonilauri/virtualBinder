@@ -12,6 +12,7 @@ App Android (Flutter) pour sa collection de cartes Pokémon, 0 € par mois, uti
 - Reconnaissance des cartes (`Catalog.match`) : dans le doute, aucune carte plutôt qu'une mauvaise.
 - Prix Cardmarket (`versionKind`, règles de Pickles) : normale et holo = prix de la page de la carte ; reverse, tampon et 1re édition = prix reverse (option de la même page) ; Ball et cosmos = page Cardmarket à part, pas encore relevée. Valeur d'une carte = tendance × part selon l'état (`conditionShare`, état non noté = NM). Prix payé et valeur restent deux chiffres distincts.
 - Les prix des cartes possédées se relèvent seuls à l'ouverture (au plus un jour d'âge) ; tirer l'écran vers le bas relance catalogue, prix et recherche de mise à jour (`Refresher`).
+- Reflets (`shineOf`, `ShineLayer`, `ShineCard`) : la version notée passe avant la rareté du catalogue. Effet complet (inclinaison et doigt) sur la fiche seulement ; éclat fixe à 50 % dans les classeurs, cartes possédées seulement. Animations réduites : reflet fixe. L'inclinaison passe par `tiltProvider`, remplacé dans les tests.
 - Import : R = à lui, L et Y = les deux autres personnes, PANIER = au panier, LISTE = cherchée, le reste = manquante.
 - `material_ui` remplace `package:flutter/material.dart` : ne pas mélanger.
 - Cartes de l'app Pocket (série `tcgp`) exclues.
