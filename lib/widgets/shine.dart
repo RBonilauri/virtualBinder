@@ -137,16 +137,15 @@ class _ShinePainter extends CustomPainter {
       _art.height * size.height,
     );
     final spot = Offset(light.dx * size.width, light.dy * size.height);
-    final region = _region(card, art);
     // Deux couches : les couleurs en « incrustation », qui teintent sans blanchir l'image, puis
     // l'éclat de la lumière en « superposition », discret. Chacune est fondue sur ses bords, pour
     // qu'un cadre d'illustration un peu décalé ne dessine pas un rectangle net.
-    _layer(canvas, card, region, size, BlendMode.overlay, () {
+    _layer(canvas, card, art, spot, BlendMode.overlay, () {
       switch (shine) {
         case Shine.none:
           break;
         case Shine.holo || Shine.reverse || Shine.cosmos || Shine.pokeBall || Shine.masterBall:
-          _rainbowBands(canvas, card, .55);
+          _rainbowBands(canvas, card, .45);
         case Shine.fullArt:
           _lines(canvas, card, .18);
           _rainbowBands(canvas, card, .5);
@@ -154,7 +153,7 @@ class _ShinePainter extends CustomPainter {
           _goldBands(canvas, card, .6);
       }
     });
-    _layer(canvas, card, region, size, BlendMode.screen, () {
+    _layer(canvas, card, art, spot, BlendMode.screen, () {
       switch (shine) {
         case Shine.none:
           break;
@@ -173,31 +172,53 @@ class _ShinePainter extends CustomPainter {
     });
   }
 
-  /// Dessine [draw] dans une couche mélangée à l'image par [blend], gardée seulement dans
-  /// [region] avec des bords fondus.
-  void _layer(Canvas canvas, Rect card, Path? region, Size size, BlendMode blend, void Function() draw) {
+  /// Dessine [draw] dans une couche mélangée à l'image par [blend], gardée seulement dans sa
+  /// zone (illustration, cadre ou toute la carte), avec des bords fondus.
+  void _layer(Canvas canvas, Rect card, Rect art, Offset spot, BlendMode blend, void Function() draw) {
     canvas.saveLayer(card, Paint()..blendMode = blend);
     draw();
-    if (region != null) {
-      canvas.drawPath(
-        region,
-        Paint()
-          ..blendMode = BlendMode.dstIn
-          ..color = Colors.white
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, size.shortestSide * .025),
-      );
+    // Plus fort près de la lumière, jamais tout à fait éteint ailleurs.
+    canvas.drawRect(
+      card,
+      Paint()
+        ..blendMode = BlendMode.dstIn
+        ..shader = ui.Gradient.radial(spot, card.longestSide * .75, const [Color(0xFFFFFFFF), Color(0x40FFFFFF)]),
+    );
+    switch (shine) {
+      case Shine.holo || Shine.cosmos:
+        _softRect(canvas, card, art, BlendMode.dstIn);
+      case Shine.reverse || Shine.pokeBall || Shine.masterBall:
+        _softRect(canvas, card, art, BlendMode.dstOut);
+      case Shine.none || Shine.fullArt || Shine.gold:
+        break;
     }
     canvas.restore();
   }
 
-  /// La zone qui brille : l'illustration, le cadre seul, ou toute la carte (null).
-  Path? _region(Rect card, Rect art) => switch (shine) {
-    Shine.holo || Shine.cosmos => Path()..addRect(art),
-    Shine.reverse ||
-    Shine.pokeBall ||
-    Shine.masterBall => Path.combine(PathOperation.difference, Path()..addRect(card), Path()..addRect(art)),
-    _ => null,
-  };
+  /// Garde ([BlendMode.dstIn]) ou retire ([BlendMode.dstOut]) le rectangle [art] de la couche
+  /// en cours, avec un fondu de quelques points sur ses bords.
+  void _softRect(Canvas canvas, Rect card, Rect art, BlendMode mode) {
+    final fade = card.shortestSide * .05;
+    List<double> stops(double length) => [0, fade / length, 1 - fade / length, 1];
+    const ramp = [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)];
+    final outer = art.inflate(fade / 2);
+    canvas
+      ..saveLayer(card, Paint()..blendMode = mode)
+      ..drawRect(card, Paint()..color = const Color(0xFFFFFFFF))
+      ..drawRect(
+        card,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(outer.centerLeft, outer.centerRight, ramp, stops(outer.width)),
+      )
+      ..drawRect(
+        card,
+        Paint()
+          ..blendMode = BlendMode.dstIn
+          ..shader = ui.Gradient.linear(outer.topCenter, outer.bottomCenter, ramp, stops(outer.height)),
+      )
+      ..restore();
+  }
 
   double _alpha(double alpha) => (alpha * strength).clamp(0.0, 1.0);
 

@@ -26,6 +26,7 @@ class _FakeCard extends StatelessWidget {
           Expanded(
             flex: 46,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final c in const [Color(0xFF5B7FA6), Color(0xFF8FB46A), Color(0xFFD98C5F), Color(0xFF6A5B8C)])
                   Expanded(child: ColoredBox(color: c)),
