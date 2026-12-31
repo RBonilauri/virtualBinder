@@ -12,6 +12,7 @@
 - 1.5.1 : en-tête façon tableur (cartes en grand, achat | revente dessous), tranches à 1,2 fois au plus.
 - 1.6.0 : prix depuis le guide Cardmarket chaque nuit (cartes en double comme M-Léviator EX full art comprises), message juste quand une carte n'a aucun prix.
 - 1.7.0 : onglets à soi en plus de Collection et Hors collection (listes de cartes à plat, « À vendre », « Prêtées »…).
+- 1.7.1 : doubles comptés dans le nombre de cartes, écart de l'en-tête expliqué, tris des classeurs dans les onglets à plat.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
@@ -43,4 +44,4 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 7. Sous-titre de fiche qui répète le numéro.
 
 ## Hors collection
-Livré en 1.5.0 : volet à plat, tri par valeur, plus monté ou récentes. Pistes : vendre depuis ce volet (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout.
+Livré en 1.5.0 : volet à plat ; depuis la 1.7.1, mêmes tris que les classeurs. Pistes : vendre depuis ce volet (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout.
