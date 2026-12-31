@@ -8,41 +8,38 @@ jobs:
     steps:
       - run: |
           python3 - <<'PY'
-          import json, urllib.request, collections
-          from concurrent.futures import ThreadPoolExecutor
-          UA = {"User-Agent": "virtualBinder"}
+          import json, urllib.request, gzip, re, subprocess, collections
           def get(url):
-              try:
-                  with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
-                      return json.load(r)
-              except Exception as e:
-                  print("ERR", url, e); return None
+              with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "virtualBinder"}), timeout=120) as r:
+                  return r.read()
+          RAW = "https://raw.githubusercontent.com/RBonilauri/virtualBinder/catalogue/"
+          links = json.loads(get(RAW + "liens-cardmarket.json"))["links"]
+          cat = json.loads(gzip.decompress(get(RAW + "en.json.gz")))
+          names = {}
+          for row in cat["cards"]:
+              sid = cat["sets"][row[0]][0]
+              names[row[6] if len(row) > 6 else f"{sid}-{row[1]}"] = (sid, row[1], row[2])
           CM = "https://downloads.s3.cardmarket.com/productCatalog/"
-          prods = {p["idProduct"]: p for p in get(CM + "productList/products_singles_6.json")["products"]}
-          guide = {p["idProduct"]: p for p in get(CM + "priceGuide/price_guide_6.json")["priceGuides"]}
-          for sid in ["xy9", "sm12", "swsh12pt5", "sv08"]:
-              s = get(f"https://api.tcgdex.net/v2/en/sets/{sid}")
-              with ThreadPoolExecutor(8) as pool:
-                  cards = list(pool.map(lambda c: get(f"https://api.tcgdex.net/v2/en/cards/{c['id']}"), s["cards"]))
-              cards = [c for c in cards if c]
-              mapped = {}
-              for c in cards:
-                  cm = (c.get("pricing") or {}).get("cardmarket") or {}
-                  if cm.get("idProduct"): mapped[c["id"]] = cm["idProduct"]
-              exps = collections.Counter(prods[i]["idExpansion"] for i in mapped.values() if i in prods)
-              print("SET", sid, "cartes", len(cards), "reliees", len(mapped), "extensions CM", exps.most_common(3))
-              if not exps: continue
-              exp = exps.most_common(1)[0][0]
-              taken = set(mapped.values())
-              free = [p for p in prods.values() if p["idExpansion"] == exp and p["idProduct"] not in taken]
-              print("  produits CM de l'extension", sum(1 for p in prods.values() if p["idExpansion"] == exp), "libres", len(free))
-              def key(n): return "".join(ch for ch in n.lower() if ch.isalnum())
-              ok = amb = none = 0
-              for c in cards:
-                  if c["id"] in mapped: continue
-                  cands = [p for p in free if key(p["name"].split("[")[0]) == key(c["name"])]
-                  tag = "UNIQUE" if len(cands) == 1 else ("AMBIGU" if cands else "AUCUN")
-                  ok += tag == "UNIQUE"; amb += tag == "AMBIGU"; none += tag == "AUCUN"
-                  print("  ", tag, c["id"], c["name"], c.get("rarity"), [(p["idProduct"], p["name"], (guide.get(p["idProduct"]) or {}).get("trend")) for p in cands][:4])
-              print("  bilan non reliees : unique", ok, "ambigu", amb, "aucun", none)
+          prods = {p["idProduct"]: p for p in json.loads(get(CM + "productList/products_singles_6.json"))["products"]}
+          def key(n): return re.sub(r"[^0-9a-z]", "", n.split("[")[0].lower().replace("é", "e"))
+          by_prod = collections.defaultdict(list)
+          for cid, pid in links.items(): by_prod[pid].append(cid)
+          dup = {p: c for p, c in by_prod.items() if len(c) > 1}
+          print("LIENS", len(links), "fiches partagees", len(dup), "cartes concernees", sum(len(c) for c in dup.values()))
+          for p, c in list(dup.items())[:12]: print("  DUP", p, prods.get(p, {}).get("name"), c)
+          bad = []
+          for cid, pid in links.items():
+              pr = prods.get(pid)
+              if not pr or cid not in names: continue
+              a, b = key(names[cid][2]), key(pr["name"])
+              if a != b and not (a.startswith(b) or b.startswith(a)): bad.append((cid, names[cid][2], pid, pr["name"]))
+          print("NOMS DIFFERENTS", len(bad))
+          for x in bad[:40]: print("  NOM", x)
+          for cid in ["hgss4-98", "sm5-157", "sm5-13"]:
+              pid = links.get(cid); print("CAS", cid, names.get(cid), pid, prods.get(pid))
+              if cid in names:
+                  same = [p for p in prods.values() if key(p["name"]) == key(names[cid][2]) and p["idExpansion"] == (prods.get(pid) or {}).get("idExpansion")]
+                  print("   meme nom dans l'extension", [(p["idProduct"], p["name"], p["dateAdded"]) for p in same])
+          ya = [p for p in prods.values() if "Yanmega" in p["name"]]
+          print("YANMEGA", [(p["idProduct"], p["name"], p["idExpansion"]) for p in ya])
           PY
