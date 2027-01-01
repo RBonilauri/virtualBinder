@@ -21,6 +21,7 @@
 - 1.9.1 : prix Cardmarket = médiane de la tendance, du prix moyen et des moyennes 7 et 30 jours (695 tendances Cardmarket cassées, dont Kaimorse ex Gardiens du Pouvoir à 0,02 €).
 - 1.10.0 : propriétaires (Moi, RY, RL, RV…) avec chacun Collection, Vrac (ex Hors collection) et Scellé ; pastille « Tout » ; onglets transformables en propriétaires depuis Options.
 - 1.10.1 : rangées des propriétaires et des volets sur toute la largeur (défilent de côté si elles ne tiennent pas).
+- 1.11.0 : prix Cardmarket du scellé (5 316 produits publiés chaque nuit) ; ETB, boosters et displays reliés d'office quand le produit est évident, choix dans le formulaire sinon.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
@@ -53,4 +54,4 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 8. Sous-titre de fiche qui répète le numéro.
 
 ## Vrac et scellé
-Vrac (ex Hors collection) livré en 1.5.0, renommé en 1.10.0. Scellé depuis la 1.10.0 : valeur = prix payé. Pistes : prix Cardmarket du scellé (Cardmarket publie aussi un fichier des produits non unitaires, à vérifier), vendre depuis ces volets (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout en vrac.
+Vrac (ex Hors collection) livré en 1.5.0, renommé en 1.10.0. Scellé depuis la 1.10.0 : valeur = prix payé. Prix Cardmarket du scellé depuis la 1.11.0. Pistes : vendre depuis ces volets (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout en vrac.

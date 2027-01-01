@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/data/sealed_store.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/text.dart';
@@ -9,13 +13,14 @@ import 'package:virtualbinder/widgets/choice.dart';
 
 /// Le volet « Scellé » : boosters, ETB, tins, coffrets… d'un propriétaire, les plus chers
 /// d'abord. Un produit vaut son prix payé tant que Cardmarket n'est pas relié au scellé.
-class SealedProducts extends StatelessWidget {
+class SealedProducts extends ConsumerWidget {
   const new({required this.items, super.key});
 
   final List<Item> items;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final prices = ref.watch(pricesProvider.select((s) => s.prices));
     if (items.isEmpty) {
       return const SliverPadding(
         padding: EdgeInsets.fromLTRB(Sober.gutter, 20, Sober.gutter, 0),
@@ -24,7 +29,8 @@ class SealedProducts extends StatelessWidget {
         ),
       );
     }
-    final sorted = [...items]..sort((a, b) => ((b.price ?? 0) * b.quantity).compareTo((a.price ?? 0) * a.quantity));
+    double total(Item i) => (valueOf(i, prices[i.catalogId]) ?? 0) * i.quantity;
+    final sorted = [...items]..sort((a, b) => total(b).compareTo(total(a)));
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(Sober.gutter, 14, Sober.gutter, 0),
       sliver: SliverGrid.builder(
@@ -32,19 +38,23 @@ class SealedProducts extends StatelessWidget {
           maxCrossAxisExtent: 220,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
-          mainAxisExtent: 118,
+          mainAxisExtent: 136,
         ),
         itemCount: sorted.length,
-        itemBuilder: (context, i) => _SealedTile(item: sorted[i]),
+        itemBuilder: (context, i) =>
+            _SealedTile(item: sorted[i], market: marketValueOf(sorted[i], prices[sorted[i].catalogId])),
       ),
     );
   }
 }
 
 class _SealedTile extends StatelessWidget {
-  const new({required this.item});
+  const new({required this.item, required this.market});
 
   final Item item;
+
+  /// Prix Cardmarket d'un exemplaire ; null si le produit n'est pas relié ou sans prix.
+  final double? market;
 
   @override
   Widget build(BuildContext context) {
@@ -73,9 +83,11 @@ class _SealedTile extends StatelessWidget {
               Text(
                 [
                   if (item.quantity > 1) '× ${item.quantity}',
-                  if (item.price == null) 'prix non noté' else '${euros(item.price!)} pièce',
+                  if (item.price != null) 'payé ${euros(item.price!)}',
+                  if (market != null) 'vaut ${euros(market!)}' else 'sans prix Cardmarket',
                 ].join(' · '),
                 style: soft,
+                maxLines: 2,
               ),
             ],
           ),
@@ -112,7 +124,23 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
   );
   late int _quantity = widget.item?.quantity ?? 1;
   late Origin _origin = widget.item?.origin ?? Origin.unknown;
+
+  /// La fiche Cardmarket choisie, pour le prix de revente.
+  late int? _product = int.tryParse(widget.item?.catalogId?.replaceFirst('cm:', '') ?? '');
   String? _error;
+
+  /// Les produits Cardmarket du genre et de l'extension choisis.
+  List<SealedProduct> get _candidates {
+    final set = setIdByName(ref.read(catalogProvider))[fold(_set.trim())];
+    final inSet = set == null ? null : ref.read(sealedCatalogProvider)[set];
+    return inSet == null || _kind.isEmpty ? const [] : productsFor(inSet, _kind);
+  }
+
+  /// Après un changement de genre ou d'extension : le produit évident, s'il y en a un.
+  void _guess() {
+    final candidates = _candidates;
+    if (_product == null || !candidates.any((p) => p.id == _product)) _product = obvious(candidates)?.id;
+  }
 
   @override
   void dispose() {
@@ -146,8 +174,10 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
             price: () => price,
             origin: _origin,
             status: Status.owned,
+            catalogId: () => _product == null ? null : 'cm:$_product',
           ),
         );
+    if (_product != null) unawaited(ref.read(pricesProvider.notifier).refresh({'cm:$_product'}));
     Navigator.pop(context);
   }
 
@@ -158,6 +188,8 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
 
   @override
   Widget build(BuildContext context) {
+    // Relu quand les produits Cardmarket arrivent.
+    ref.watch(sealedCatalogProvider);
     final text = Theme.of(context).textTheme;
     final sets = <String>{for (final s in ref.watch(catalogProvider).langs['fr']?.sets ?? const <CatalogSet>[]) s.name}
         .toList();
@@ -176,6 +208,7 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
             onTap: (k) => setState(() {
               _kind = k;
               _error = null;
+              _guess();
             }),
           ),
           Autocomplete<String>(
@@ -184,14 +217,39 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
               final wanted = fold(value.text);
               return wanted.isEmpty ? const [] : sets.where((s) => fold(s).contains(wanted)).take(20);
             },
-            onSelected: (v) => _set = v,
+            onSelected: (v) => setState(() {
+              _set = v;
+              _guess();
+            }),
             fieldViewBuilder: (_, controller, focus, submit) => TextField(
               controller: controller,
               focusNode: focus,
-              onChanged: (v) => _set = v,
+              onChanged: (v) => setState(() {
+                _set = v;
+                _guess();
+              }),
               decoration: const InputDecoration(labelText: 'Extension (facultatif)'),
             ),
           ),
+          if (_candidates case final candidates when candidates.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Produit sur Cardmarket', style: text.titleMedium),
+                Text('Pour estimer la revente', style: text.bodySmall!.copyWith(color: Sober.soft)),
+                for (final p in [...candidates.take(12), null])
+                  Semantics(
+                    selected: _product == p?.id,
+                    inMutuallyExclusiveGroup: true,
+                    child: ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(_product == p?.id ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                      title: Text(p?.name ?? 'Aucun, pas de prix Cardmarket'),
+                      onTap: () => setState(() => _product = p?.id),
+                    ),
+                  ),
+              ],
+            ),
           TextField(
             controller: _name,
             textCapitalization: TextCapitalization.sentences,

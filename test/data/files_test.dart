@@ -210,6 +210,9 @@ void main() {
     // Le relevé n'est lu qu'une fois ; une carte qu'il ne connaît pas va chez TCGdex.
     final missing = await store.fetch('fr:xy9-27');
     expect(missing.known, false);
+    // Un produit scellé ne se cherche que dans le relevé.
+    expect((await store.fetch('cm:9')).known, false);
+    expect(asked.where((p) => p.contains('/cards/')).length, 1);
     expect(asked.where((p) => p.endsWith('prix.json.gz')).length, 1);
     expect(asked.last, '/v2/en/cards/xy9-27');
   });

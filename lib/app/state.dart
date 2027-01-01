@@ -9,10 +9,12 @@ import 'package:http/http.dart' as http;
 import 'package:virtualbinder/data/catalog_store.dart';
 import 'package:virtualbinder/data/files.dart';
 import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/data/sealed_store.dart';
 import 'package:virtualbinder/data/updater.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/sheet_import.dart';
+import 'package:virtualbinder/domain/text.dart';
 
 /// Fournis par `main` une fois la collection lue.
 final filesProvider = Provider<AppFiles>((ref) => throw UnimplementedError());
@@ -56,6 +58,13 @@ class LibraryNotifier extends Notifier<Library> {
   }
 
   void putItem(Item item) => _commit(state.putItem(item));
+
+  /// Relie à Cardmarket les produits scellés dont le produit est évident.
+  void linkSealed(Map<String, List<SealedProduct>> catalog, Map<String, String> setIdByName) {
+    final items = linkSealedItems(state.items, catalog, setIdByName);
+    if (!const ListEquality<Item>().equals(items, state.items)) _commit(state.copyWith(items: items));
+  }
+
   void putBinder(Binder binder) => _commit(state.putBinder(binder));
   void putPerson(Person person) => _commit(state.putPerson(person));
   void removeBinder(String id) => _commit(state.removeBinder(id));
@@ -308,6 +317,27 @@ Set<String> ownedCatalogIds(Library library) => {
 
 final refresherProvider = Provider(Refresher.new);
 
+/// Les produits scellés Cardmarket, par set du catalogue ; vide tant qu'ils ne sont pas lus.
+final sealedCatalogProvider = NotifierProvider<SealedCatalogNotifier, Map<String, List<SealedProduct>>>(
+  SealedCatalogNotifier.new,
+);
+
+class SealedCatalogNotifier extends Notifier<Map<String, List<SealedProduct>>> {
+  @override
+  Map<String, List<SealedProduct>> build() => const {};
+
+  Future<void> load() async {
+    state = await SealedStore(File('${ref.read(filesProvider).root.path}/scelle.json'), ref.read(httpProvider)).load();
+    ref.read(libraryProvider.notifier).linkSealed(state, setIdByName(ref.read(catalogProvider)));
+  }
+}
+
+/// Nom d'extension (français ou anglais, sans accents ni casse) vers set du catalogue.
+Map<String, String> setIdByName(Catalog catalog) => {
+  for (final lang in ['en', 'fr'])
+    for (final s in catalog.langs[lang]?.sets ?? const <CatalogSet>[]) fold(s.name): s.id,
+};
+
 /// Ce que l'app relance seule à l'ouverture, et en entier quand on tire l'écran vers le bas.
 class Refresher {
   const new(this.ref);
@@ -317,6 +347,7 @@ class Refresher {
   /// À l'ouverture : catalogue s'il date, puis les prix de plus d'un jour.
   Future<void> daily() async {
     await ref.read(catalogStateProvider.notifier).start();
+    await ref.read(sealedCatalogProvider.notifier).load();
     await ref.read(pricesProvider.notifier).refresh(ownedCatalogIds(ref.read(libraryProvider)));
   }
 
@@ -326,6 +357,7 @@ class Refresher {
       ref.read(catalogStateProvider.notifier).refresh(),
       ref.read(updaterProvider.notifier).checkQuietly(),
     ]);
+    await ref.read(sealedCatalogProvider.notifier).load();
     await ref.read(pricesProvider.notifier).refresh(ownedCatalogIds(ref.read(libraryProvider)), force: true);
   }
 }

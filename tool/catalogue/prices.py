@@ -206,6 +206,30 @@ def price_table(links, guide):
     return rows
 
 
+def sealed_catalogue(cards, links, products, sealed, guide):
+    """Les produits scellés Cardmarket rangés par set TCGdex : {set: [[fiche, nom, genre]]},
+    et leurs prix {"cm:fiche": [prix, None]}. L'extension Cardmarket d'un set est celle de
+    la plupart de ses cartes reliées."""
+    votes = {}
+    for card in cards:
+        product = products.get(links.get(card[0]))
+        if product:
+            per_set = votes.setdefault(product["idExpansion"], {})
+            per_set[card[1]] = per_set.get(card[1], 0) + 1
+    set_of = {expansion: max(sets, key=sets.get) for expansion, sets in votes.items()}
+    by_set, rows = {}, {}
+    for p in sorted(sealed.values(), key=lambda p: p["idProduct"]):
+        set_id = set_of.get(p["idExpansion"])
+        if set_id is None:
+            continue
+        kind = (p.get("categoryName") or "").replace("Pokémon ", "")
+        by_set.setdefault(set_id, []).append([p["idProduct"], p["name"], kind])
+        price = robust(guide.get(p["idProduct"]) or {})
+        if price:
+            rows[f"cm:{p['idProduct']}"] = [price, None]
+    return by_set, rows
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=pathlib.Path)
@@ -233,6 +257,11 @@ def main():
     guide = {g["idProduct"]: g for g in download(f"{CARDMARKET}/priceGuide/price_guide_6.json")["priceGuides"]}
     links = resolve(cards, memory, products)
     prices = price_table(links, guide)
+    sealed = {p["idProduct"]: p for p in download(f"{CARDMARKET}/productList/products_nonsingles_6.json")["products"]}
+    by_set, sealed_prices = sealed_catalogue(cards, links, products, sealed, guide)
+    prices.update(sealed_prices)
+    raw_sealed = json.dumps({"date": today.isoformat(), "sets": by_set}, separators=(",", ":")).encode()
+    (args.out / "scelle.json.gz").write_bytes(gzip.compress(raw_sealed, 9, mtime=0))
     if len(prices) < 100:
         sys.exit(f"Seulement {len(prices)} prix : on garde ceux d'hier")
     out = {"date": today.isoformat(), "prices": prices}
@@ -240,7 +269,7 @@ def main():
     (args.out / "prix.json.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
     print(
         f"cartes {len(cards)}, demandées {len(asked)}, liens TCGdex {len(memory['links'])}, "
-        f"retenus {len(links)}, prix {len(prices)}",
+        f"retenus {len(links)}, prix {len(prices)} dont scellé {len(sealed_prices)}",
         flush=True,
     )
 

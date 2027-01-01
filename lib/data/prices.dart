@@ -134,6 +134,11 @@ class PriceStore {
     final cut = key.indexOf(':');
     // Cardmarket ne sépare pas les langues : FR et EN ont le même prix.
     final lang = key.startsWith('fr:') ? 'en' : key.substring(0, cut);
+    // Un produit scellé : seul le relevé de la nuit le connaît.
+    if (lang == 'cm') {
+      final row = (await _nightly())[key];
+      return MarketPrice(at: _now(), normal: row?.first);
+    }
     if (lang == 'en') {
       final row = (await _nightly())[key.substring(cut + 1)];
       if (row != null && row.length == 2) return MarketPrice(at: _now(), normal: row[0], holo: row[1]);

@@ -123,5 +123,19 @@ class PricesTest(unittest.TestCase):
         self.assertEqual(prices.robust(walrein, "-holo"), 23.12)
 
 
+class SealedTest(unittest.TestCase):
+    def test_sealed_products_by_set_with_prices(self):
+        cards = prices.card_ids(CATALOGUE)
+        sealed = {
+            9: {"idProduct": 9, "name": "BREAKpoint Elite Trainer Box", "idExpansion": 1687, "categoryName": "Pokémon Elite Trainer Boxes"},
+            8: {"idProduct": 8, "name": "BREAKpoint Booster", "idExpansion": 1687, "categoryName": "Pokémon Booster"},
+            7: {"idProduct": 7, "name": "Elsewhere Booster", "idExpansion": 99, "categoryName": "Pokémon Booster"},
+        }
+        guide = {9: {"trend": 80, "avg": 90, "avg7": 85}}
+        by_set, rows = prices.sealed_catalogue(cards, {"xy9-26": 100}, PRODUCTS, sealed, guide)
+        self.assertEqual(by_set, {"xy9": [[8, "BREAKpoint Booster", "Booster"], [9, "BREAKpoint Elite Trainer Box", "Elite Trainer Boxes"]]})
+        self.assertEqual(rows, {"cm:9": [85, None]})
+
+
 if __name__ == "__main__":
     unittest.main()
