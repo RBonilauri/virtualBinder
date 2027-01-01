@@ -27,6 +27,7 @@
 - 1.12.1 : genre « Bundle » (6 boosters, rangés par Cardmarket parmi les displays) ; « bundle », « lot » ou « pack de 6 boosters » les trouvent.
 - 1.13.0 : entonnoir à gauche de la mosaïque, dans les classeurs et les onglets à plat (vrac, onglets à soi) : nom, extension, numéro ou illustrateur, rareté, valeur du jour, extension, langue, version, état, provenance, doubles.
 - 1.14.0 : tri « Par numéro de Pokédex » dans les classeurs et les onglets à plat (numéros TCGdex ajoutés au catalogue de la nuit).
+- 1.15.0 : en-tête de classeur, coût des cartes cherchées au prix Cardmarket du jour (affiché seulement s'il y en a).
 
 ## Règles de prix
 | Version | Prix Cardmarket |

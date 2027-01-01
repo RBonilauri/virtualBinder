@@ -309,10 +309,11 @@ class ShineOnNotifier extends Notifier<bool> {
   }
 }
 
-/// Les cartes dont la valeur compte : celles que chacun possède.
+/// Les cartes dont la valeur compte : celles que chacun possède, et celles qu'il cherche
+/// (leur coût s'affiche dans l'en-tête du classeur).
 Set<String> ownedCatalogIds(Library library) => {
   for (final i in library.items)
-    if (i.status == Status.owned && !i.isObject) ?i.catalogId,
+    if ((i.status == Status.owned || i.status == Status.wanted) && !i.isObject) ?i.catalogId,
 };
 
 final refresherProvider = Provider(Refresher.new);

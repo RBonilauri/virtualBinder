@@ -72,7 +72,7 @@ void main() {
     expect(gap(0, 3), '0\u00A0€ depuis l’achat (0 %)');
   });
 
-  test('seules les cartes possédées et reconnues ont leur prix relevé', () {
+  test('seules les cartes possédées ou cherchées, et reconnues, ont leur prix relevé', () {
     const library = Library(
       people: [Person(id: 'moi', name: 'Moi')],
       items: [
@@ -80,8 +80,9 @@ void main() {
         Item(id: '2', personId: 'moi', name: 'B', catalogId: 'fr:b-1', status: Status.wanted),
         Item(id: '3', personId: 'moi', name: 'C'),
         Item(id: '4', personId: 'moi', name: 'D', catalogId: 'fr:d-1', objectType: 'peluche'),
+        Item(id: '5', personId: 'moi', name: 'E', catalogId: 'fr:e-1', status: Status.missing),
       ],
     );
-    expect(ownedCatalogIds(library), {'fr:a-1'});
+    expect(ownedCatalogIds(library), {'fr:a-1', 'fr:b-1'});
   });
 }

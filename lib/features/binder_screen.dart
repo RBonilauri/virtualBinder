@@ -118,6 +118,11 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
     final worth = items
         .where((i) => i.status == Status.owned)
         .fold<double>(0, (sum, i) => sum + (values[i.id] ?? 0) * i.quantity);
+    // Ce que coûteraient les cartes cherchées, au prix Cardmarket du jour.
+    final wanted = items.where((i) => i.status == Status.wanted && !i.isObject).toList();
+    final wantedPrices = [for (final i in wanted) (i, marketValueOf(i, prices[i.catalogId]))];
+    final wantedCost = wantedPrices.fold<double>(0, (sum, p) => sum + (p.$2 ?? 0) * p.$1.quantity);
+    final unpriced = wantedPrices.where((p) => p.$2 == null).length;
     final text = Theme.of(context).textTheme;
     final color = binder == null ? Sober.soft : binderColor(binder.color).back;
     return Scaffold(
@@ -197,6 +202,18 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
                             [if (worth > 0) 'vaut ${euros(worth)}', 'payé ${euros(spent)}'].join(' · '),
                             style: text.bodyLarge!.copyWith(color: Sober.soft),
                           ),
+                          if (wanted.isNotEmpty)
+                            Text(
+                              [
+                                if (unpriced < wanted.length)
+                                  'cherchées : ${euros(wantedCost)}'
+                                else
+                                  'cherchées : prix inconnu',
+                                if (unpriced > 0 && unpriced < wanted.length)
+                                  unpriced == 1 ? '1 sans prix' : '$unpriced sans prix',
+                              ].join(' · '),
+                              style: text.bodyLarge!.copyWith(color: Sober.soft),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 10),

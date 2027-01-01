@@ -189,6 +189,15 @@ void main() {
     expect(find.text('ETB'), findsNothing);
   });
 
+  testWidgets('l’en-tête d’un classeur dit ce que coûteraient les cartes cherchées', (tester) async {
+    // Dans Komiya, une seule cherchée (Lugulabre 50), sans prix Cardmarket ici.
+    await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
+    expect(find.text('cherchées : prix inconnu'), findsOneWidget);
+    // Sans carte cherchée, rien.
+    await open(tester, sample(), home: const BinderScreen(binderId: 'b'));
+    expect(find.textContaining('cherchées'), findsNothing);
+  });
+
   testWidgets('l’entonnoir filtre les cartes d’un classeur et du vrac', (tester) async {
     await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
     await tapOn(tester, find.byTooltip('Filtrer'));
