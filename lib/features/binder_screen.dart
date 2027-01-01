@@ -21,7 +21,7 @@ import 'package:virtualbinder/widgets/pocket_grid.dart';
 
 enum _Filter { all, owned, basket, lacking }
 
-enum _Sort { owned, sheet, name, value, paid, gain, rarity, released, recent }
+enum _Sort { owned, sheet, name, value, paid, gain, rarity, dex, released, recent }
 
 class BinderScreen extends ConsumerStatefulWidget {
   const new({required String this.binderId, super.key}) : personId = null;
@@ -74,6 +74,8 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
           final byRank = rank(b).compareTo(rank(a));
           return byRank != 0 ? byRank : catalog.byRelease(a, b);
         });
+      case _Sort.dex:
+        kept.sort(catalog.byDex);
       case _Sort.released:
         kept.sort(catalog.byRelease);
       case _Sort.recent:
@@ -146,6 +148,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
               PopupMenuItem(value: _Sort.paid, child: Text('Les plus chères à l’achat')),
               PopupMenuItem(value: _Sort.gain, child: Text('Celles qui ont le plus monté')),
               PopupMenuItem(value: _Sort.rarity, child: Text('Les plus rares')),
+              PopupMenuItem(value: _Sort.dex, child: Text('Par numéro de Pokédex')),
               PopupMenuItem(value: _Sort.released, child: Text('Par date de sortie')),
               PopupMenuItem(value: _Sort.recent, child: Text('Les dernières ajoutées')),
             ],

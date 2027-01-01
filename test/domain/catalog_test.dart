@@ -101,4 +101,14 @@ void main() {
     expect(numberLabel(const Item(id: '1', personId: 'm', name: 'x', number: '50'), null), '50');
     expect(numberLabel(const Item(id: '1', personId: 'm', name: 'x', ref: 'STS 50'), null), 'STS 50');
   });
+
+  test('tri par numéro de Pokédex : carte reliée, sinon même nom ; dresseurs à la fin', () {
+    const boss = Item(id: 'b', personId: 'moi', name: 'Ordre du Boss');
+    const lugulabre = Item(id: 'l', personId: 'moi', name: 'Lugulabre', catalogId: 'fr:xy11-50');
+    const lamperoie = Item(id: 'p', personId: 'moi', name: 'Lampéroie');
+    const celebi = Item(id: 'c', personId: 'moi', name: 'Celebi', catalogId: 'fr:xyp-XY187');
+    final sorted = [boss, lugulabre, lamperoie, celebi]..sort(smallCatalog.byDex);
+    expect([for (final i in sorted) i.name], ['Celebi', 'Lampéroie', 'Lugulabre', 'Ordre du Boss']);
+    expect(smallCatalog.card('en:xy11-50')?.dex, isNull);
+  });
 }

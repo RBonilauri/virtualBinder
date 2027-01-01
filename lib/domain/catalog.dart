@@ -22,8 +22,15 @@ class LangCatalog {
     final illustrators = (j['illustrators'] as List).cast<String>();
     final rarities = (j['rarities'] as List).cast<String>();
     final lang = j['lang'] as String;
+    // {numéro de Pokédex : rangs des cartes}, absent des catalogues d'avant la 1.14.0.
+    final dexAt = <int, int>{
+      for (final MapEntry(:key, :value) in ((j['dex'] as Map?) ?? const {}).entries)
+        for (final row in (value as List).cast<num>()) row.toInt(): int.parse(key as String),
+    };
     final cards = <CatalogCard>[];
-    for (final c in (j['cards'] as List).cast<List<dynamic>>()) {
+    final rows = (j['cards'] as List).cast<List<dynamic>>();
+    for (var at = 0; at < rows.length; at++) {
+      final c = rows[at];
       final set = sets[c[0] as int];
       // Les cartes de l'app Pocket n'existent pas en vrai.
       if (set.serieId == 'tcgp') continue;
@@ -45,6 +52,7 @@ class LangCatalog {
             final String url => url,
             _ => null,
           },
+          dex: dexAt[at],
         ),
       );
     }
@@ -93,6 +101,7 @@ class CatalogCard {
     this.illustrator,
     this.rarity,
     this.image,
+    this.dex,
   });
 
   final String lang;
@@ -103,6 +112,9 @@ class CatalogCard {
   final String? illustrator;
   final String? rarity;
   final String? image;
+
+  /// Numéro du Pokédex national ; nul pour les dresseurs et les énergies.
+  final int? dex;
 
   String get key => '$lang:$id';
 }
@@ -117,6 +129,7 @@ class Catalog {
       final cards = _byId[part.lang] = <String, CatalogCard>{};
       for (final card in part.cards) {
         cards[card.id] = card;
+        if (card.dex case final dex?) _dexByName.putIfAbsent(fold(card.name), () => dex);
         final group = _group(part.lang);
         _bySetNumber.putIfAbsent('$group|${card.set.id}|${foldNumber(card.number)}', () => []).add(card);
         // Les promos sont numérotées « XY187 » chez TCGdex, « 187 » dans le tableur.
@@ -141,6 +154,7 @@ class Catalog {
   final Map<String, LangCatalog> langs;
   final _byId = <String, Map<String, CatalogCard>>{};
   final _bySetNumber = <String, List<CatalogCard>>{};
+  final _dexByName = <String, int>{};
   final _setsByName = <String, Set<(String, String)>>{};
 
   /// Date de sortie par nom d'extension, pour placer une carte que le catalogue ne connaît pas.
@@ -203,6 +217,17 @@ class Catalog {
       if (c != 0) return c;
     }
     return 0;
+  }
+
+  /// Numéro de Pokédex d'une carte : celui de sa carte au catalogue, sinon celui d'une carte
+  /// du même nom (cartes du tableur pas encore reliées).
+  int? dexOf(Item item) => card(item.catalogId)?.dex ?? _dexByName[fold(item.name)];
+
+  /// Par numéro de Pokédex, puis dans l'ordre du classeur ; dresseurs et énergies à la fin.
+  int byDex(Item a, Item b) {
+    const none = 1 << 30;
+    final c = (dexOf(a) ?? none).compareTo(dexOf(b) ?? none);
+    return c != 0 ? c : byRelease(a, b);
   }
 
   String _setIdOf(Item item, CatalogCard? card) =>

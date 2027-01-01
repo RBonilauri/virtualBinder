@@ -18,6 +18,7 @@ enum _Sort {
   paid('Les plus chères à l’achat'),
   gain('Celles qui ont le plus monté'),
   rarity('Les plus rares'),
+  dex('Par numéro de Pokédex'),
   released('Par date de sortie'),
   recent('Les dernières ajoutées');
 
@@ -60,6 +61,8 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
           final byRank = rank(b).compareTo(rank(a));
           return byRank != 0 ? byRank : catalog.byRelease(a, b);
         });
+      case _Sort.dex:
+        list.sort(ref.read(catalogProvider).byDex);
       case _Sort.released:
         list.sort(ref.read(catalogProvider).byRelease);
       case _Sort.value:

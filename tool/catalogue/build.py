@@ -69,17 +69,36 @@ def by_attribute(client, lang, endpoint):
     return found
 
 
+def by_dex(client, lang):
+    """{id de carte: numéro de Pokédex} ; une carte à deux Pokémon (Reshiram & Dracaufeu GX)
+    prend le plus petit. Sans ces pages, pas de tri par Pokédex, mais le catalogue reste."""
+    try:
+        numbers = [n for n in client.get(f"{lang}/dex-ids") or [] if isinstance(n, int)]
+        pages = client.many([f"{lang}/dex-ids/{n}" for n in numbers])
+    except RuntimeError as e:
+        print(f"::warning::{lang} Pokédex : {e}", flush=True)
+        return {}
+    found = {}
+    for number, page in zip(numbers, pages):
+        for card in (page or {}).get("cards", []):
+            found[card["id"]] = min(number, found.get(card["id"], number))
+    return found
+
+
 def build_lang(client, lang):
     briefs = client.get(f"{lang}/sets") or []
     sets = [s for s in client.many([f"{lang}/sets/{urllib.parse.quote(b['id'], safe='')}" for b in briefs]) if s]
     illustrators = by_attribute(client, lang, "illustrators")
     rarities = by_attribute(client, lang, "rarities")
-    return pack(lang, sets, illustrators, rarities)
+    return pack(lang, sets, illustrators, rarities, by_dex(client, lang))
 
 
-def pack(lang, sets, illustrators, rarities):
+def pack(lang, sets, illustrators, rarities, dex=None):
     """Format compact : un set = [id, nom, id de série, série, sortie, nombre officiel de cartes] ;
-    une carte = [set, numéro, nom, illustrateur, rareté, image]."""
+    une carte = [set, numéro, nom, illustrateur, rareté, image] ; "dex" = {numéro de Pokédex :
+    rangs des cartes dans "cards"}, à part pour que les anciennes versions de l'app lisent encore."""
+    dex = dex or {}
+    by_number = {}
     sets = sorted(sets, key=lambda s: (s.get("releaseDate") or "", s["id"]))
     names = sorted(set(illustrators.values()))
     kinds = sorted(set(rarities.values()))
@@ -105,8 +124,10 @@ def pack(lang, sets, illustrators, rarities):
             # L'identifiant se déduit du set et du numéro, sauf exceptions.
             if card["id"] != f"{s['id']}-{number}":
                 row.append(card["id"])
+            if card["id"] in dex:
+                by_number.setdefault(str(dex[card["id"]]), []).append(len(cards))
             cards.append(row)
-    return {"lang": lang, "sets": out_sets, "illustrators": names, "rarities": kinds, "cards": cards}
+    return {"lang": lang, "sets": out_sets, "illustrators": names, "rarities": kinds, "cards": cards, "dex": by_number}
 
 
 def check(new, old_count):

@@ -33,6 +33,9 @@ PAGES = {
     "fr/illustrators/A%2FB": {"name": "A/B", "cards": [{"id": "special"}]},
     "fr/rarities": ["Rare"],
     "fr/rarities/Rare": {"name": "Rare", "cards": [{"id": "xy11-50"}]},
+    "fr/dex-ids": [609, 6],
+    "fr/dex-ids/609": {"name": 609, "cards": [{"id": "xy11-50"}, {"id": "special"}]},
+    "fr/dex-ids/6": {"name": 6, "cards": [{"id": "special"}]},
 }
 
 
@@ -44,6 +47,12 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(data["cards"][0], [0, "50", "Lugulabre", 1, 0, 1])
         self.assertEqual(data["cards"][1], [0, "51", "Sans image", -1, -1, 0])
         self.assertEqual(data["cards"][2], [0, "52", "Autre", 0, -1, "https://ailleurs/52", "special"])
+        # Deux Pokémon sur la carte : le plus petit numéro.
+        self.assertEqual(data["dex"], {"609": [0], "6": [2]})
+
+    def test_sans_pokedex_le_catalogue_reste(self):
+        pages = {k: v for k, v in PAGES.items() if not k.startswith("fr/dex-ids")}
+        self.assertEqual(build.build_lang(Fake(pages), "fr")["dex"], {})
 
     def test_refuse_un_catalogue_qui_fond(self):
         data = build.build_lang(Fake(PAGES), "fr")

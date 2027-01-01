@@ -31,6 +31,12 @@ final smallCatalog = Catalog([
       [1, 'XY187', 'Celebi', 0, -1, 1],
       [2, '50', 'Lugulabre', 0, -1, 1],
     ],
+    // La carte Pocket (rang 3) est écartée : son numéro ne doit pas glisser sur une autre.
+    'dex': {
+      '609': [0, 3],
+      '608': [1],
+      '251': [2],
+    },
   }),
   LangCatalog.fromJson({
     'lang': 'en',
