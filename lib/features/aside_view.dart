@@ -184,9 +184,13 @@ class ShelfTabs extends ConsumerWidget {
   }
 
   Future<void> _create(BuildContext context, WidgetRef ref) async {
-    final name = await _askName(context, title: 'Nouvel onglet');
-    if (name == null) return;
-    final list = CardList(id: newId(), personId: personId, name: name);
+    final answer = await showDialog<({String name, bool shelf})>(
+      context: context,
+      builder: (_) => const _NameDialog(title: 'Nouvel onglet', askKind: true),
+    );
+    final name = answer?.name.trim() ?? '';
+    if (name.isEmpty) return;
+    final list = CardList(id: newId(), personId: personId, name: name, shelf: answer!.shelf);
     ref.read(libraryProvider.notifier).putList(list);
     ref.read(shelfTabProvider.notifier).show(list.id);
   }
@@ -229,20 +233,23 @@ class ShelfTabs extends ConsumerWidget {
 
 /// Demande un nom ; null si l'on annule ou s'il est vide.
 Future<String?> _askName(BuildContext context, {required String title, String initial = ''}) async {
-  final name = await showDialog<String>(
+  final answer = await showDialog<({String name, bool shelf})>(
     context: context,
     builder: (_) => _NameDialog(title: title, initial: initial),
   );
-  final clean = name?.trim() ?? '';
+  final clean = answer?.name.trim() ?? '';
   return clean.isEmpty ? null : clean;
 }
 
 /// La fenêtre garde son champ jusqu'à sa disparition complète, animation comprise.
 class _NameDialog extends StatefulWidget {
-  const new({required this.title, required this.initial});
+  const new({required this.title, this.initial = '', this.askKind = false});
 
   final String title;
   final String initial;
+
+  /// À la création : collection à classeurs, ou cartes à plat comme « Hors collection » ?
+  final bool askKind;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -250,6 +257,13 @@ class _NameDialog extends StatefulWidget {
 
 class _NameDialogState extends State<_NameDialog> {
   late final _field = TextEditingController(text: widget.initial);
+  bool? _shelf;
+  bool _missingKind = false;
+
+  void _done() {
+    if (widget.askKind && _shelf == null) return setState(() => _missingKind = true);
+    Navigator.pop(context, (name: _field.text, shelf: _shelf ?? false));
+  }
 
   @override
   void dispose() {
@@ -260,19 +274,47 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
-    content: TextField(
-      controller: _field,
-      autofocus: true,
-      textCapitalization: TextCapitalization.sentences,
-      decoration: const InputDecoration(labelText: 'Nom', hintText: 'À vendre, Prêtées…'),
-      onSubmitted: (v) => Navigator.pop(context, v),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _field,
+            autofocus: true,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(labelText: 'Nom', hintText: 'Collection partagée, À vendre…'),
+            onSubmitted: (_) => _done(),
+          ),
+          if (widget.askKind) ...[
+            const SizedBox(height: 16),
+            for (final (shelf, title, detail) in const [
+              (true, 'Collection', 'Avec ses classeurs, comme une collection partagée'),
+              (false, 'Hors collection', 'Des cartes à plat, comme « À vendre »'),
+            ])
+              Semantics(
+                selected: _shelf == shelf,
+                inMutuallyExclusiveGroup: true,
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(_shelf == shelf ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                  title: Text(title),
+                  subtitle: Text(detail),
+                  onTap: () => setState(() {
+                    _shelf = shelf;
+                    _missingKind = false;
+                  }),
+                ),
+              ),
+            if (_missingKind)
+              Text('Choisis le genre d’onglet', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ],
+        ],
+      ),
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, _field.text),
-        child: Text(widget.initial.isEmpty ? 'Créer' : 'Enregistrer'),
-      ),
+      FilledButton(onPressed: _done, child: Text(widget.initial.isEmpty ? 'Créer' : 'Enregistrer')),
     ],
   );
 }

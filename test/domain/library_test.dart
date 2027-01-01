@@ -51,6 +51,14 @@ void main() {
       ..['format'] = 1
       ..remove('lists');
     expect(Library.fromJson(jsonDecode(jsonEncode(old))).lists, isEmpty);
+    // Un onglet-collection et son classeur : aller-retour, puis le classeur revient dans
+    // « Collection » quand l'onglet disparaît.
+    final shelf = tagged
+        .putList(const CardList(id: 'ry', personId: 'moi', name: 'RY', shelf: true))
+        .putBinder(const Binder(id: 'p', personId: 'moi', name: 'Partagé', listId: 'ry'));
+    final shelfJson = jsonEncode(shelf.toJson());
+    expect(jsonEncode(Library.fromJson(jsonDecode(shelfJson)).toJson()), shelfJson);
+    expect(shelf.removeList('ry').binder('p')!.listId, isNull);
     final removed = tagged.removeList('v');
     expect(removed.lists, isEmpty);
     expect(removed.item('1')!.listIds, isEmpty);

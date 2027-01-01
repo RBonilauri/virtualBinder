@@ -126,6 +126,10 @@ void main() {
     final app = await open(tester, sample());
     await tapOn(tester, find.byTooltip('Nouvel onglet'));
     await tester.enterText(find.byType(TextField), 'À vendre');
+    // Le genre d'onglet est demandé avant de créer.
+    await tapOn(tester, find.text('Créer'));
+    expect(find.text('Choisis le genre d’onglet'), findsOneWidget);
+    await tapOn(tester, find.text('Des cartes à plat, comme « À vendre »'));
     await tapOn(tester, find.text('Créer'));
     final list = app.read(libraryProvider).lists.single;
     expect(list.name, 'À vendre');
@@ -145,6 +149,25 @@ void main() {
     expect(find.text('Zoroark'), findsOneWidget);
     await tapOn(tester, find.text('Collection'));
     expect(find.text('Komiya'), findsOneWidget);
+  });
+
+  testWidgets('un onglet-collection a ses propres classeurs', (tester) async {
+    final base = sample();
+    final library = base
+        .putList(const CardList(id: 'ry', personId: 'moi', name: 'RY', shelf: true))
+        .putBinder(const Binder(id: 'partage', personId: 'moi', name: 'Partagé', listId: 'ry'))
+        .putItem(const Item(id: '7', personId: 'moi', name: 'Zoroark', binderIds: ['partage'], price: 5));
+    await open(tester, library);
+    // « Collection » ne montre pas le classeur de l'onglet RY.
+    expect(find.text('Komiya'), findsOneWidget);
+    expect(find.text('Partagé'), findsNothing);
+    await tapOn(tester, find.text('RY'));
+    expect(find.text('Partagé'), findsOneWidget);
+    expect(find.text('Komiya'), findsNothing);
+    expect(find.text('5\u00A0€'), findsNWidgets(2));
+    // Une carte rangée dans un classeur d'onglet n'est pas hors collection.
+    await tapOn(tester, find.text('Hors collection'));
+    expect(find.text('Zoroark'), findsNothing);
   });
 
   testWidgets('filtrer ce qui manque dans un classeur', (tester) async {

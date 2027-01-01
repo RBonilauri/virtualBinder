@@ -17,6 +17,7 @@
 - 1.8.0 : tri « Les plus rares » dans les classeurs et les onglets.
 - 1.8.1 : recherche, nom exact d'abord (« N » de la Collection Classique 30ᵉ Anniversaire était noyée sous les noms en N).
 - 1.8.2 : sans prix Cardmarket, une carte vaut son prix payé (cartes obscures), sans compter dans les écarts.
+- 1.9.0 : « + » demande le genre d'onglet : collection à classeurs (collections partagées) ou cartes à plat.
 
 ## Règles de prix
 | Version | Prix Cardmarket |

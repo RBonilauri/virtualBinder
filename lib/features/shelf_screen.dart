@@ -28,15 +28,26 @@ class ShelfScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final library = ref.watch(libraryProvider);
     final person = library.person(ref.watch(currentPersonProvider));
-    final binders = library.bindersOf(person.id);
+
     final lists = library.listsOf(person.id);
     final chosen = ref.watch(shelfTabProvider);
     // Un onglet supprimé, ou celui d'une autre personne : retour à la collection.
     final tab = chosen == asideTab || lists.any((l) => l.id == chosen) ? chosen : collectionTab;
     final list = library.list(tab);
-    final flat = tab != collectionTab;
+    final flat = tab == asideTab || (list != null && !list.shelf);
+    // Les classeurs de l'onglet : ceux de l'onglet-collection choisi, ou pour « Collection »
+    // ceux qui ne sont dans aucun onglet-collection existant.
+    final shelves = {
+      for (final l in lists)
+        if (l.shelf) l.id,
+    };
+    final binders = library
+        .bindersOf(person.id)
+        .where((b) => list != null && list.shelf ? b.listId == tab : !shelves.contains(b.listId))
+        .toList();
+    final inBinders = {for (final b in binders) b.id};
     final items = switch (tab) {
-      collectionTab => library.itemsOf(person.id).where((i) => i.binderIds.isNotEmpty).toList(),
+      _ when !flat => library.itemsOf(person.id).where((i) => i.binderIds.any(inBinders.contains)).toList(),
       // Hors collection : ni dans un classeur, ni dans un onglet à soi.
       asideTab => library.itemsOf(person.id).where((i) => i.binderIds.isEmpty && i.listIds.isEmpty).toList(),
       _ => library.itemsInList(tab).where((i) => i.personId == person.id).toList(),
@@ -61,7 +72,7 @@ class ShelfScreen extends ConsumerWidget {
           : FloatingActionButton.extended(
               // Depuis « Hors collection », la carte n'entre dans aucun classeur ; depuis un
               // onglet à soi, elle y entre d'office.
-              onPressed: () => push(context, AddScreen(personId: person.id, listId: list?.id)),
+              onPressed: () => push(context, AddScreen(personId: person.id, listId: flat ? list?.id : null)),
               label: const Text('Ajouter une carte'),
             ),
       body: SafeArea(
@@ -162,7 +173,7 @@ class ShelfScreen extends ConsumerWidget {
                       : 'Aucune carte dans « ${list.name} ». Ajoute-en une, ou coche cet onglet sur la fiche d’une carte.',
                 )
               else
-                _Shelves(binders: binders, library: library, personId: person.id),
+                _Shelves(binders: binders, library: library, personId: person.id, listId: list?.id),
               const SliverToBoxAdapter(child: SizedBox(height: 110)),
             ],
           ),
@@ -284,11 +295,14 @@ class _Welcome extends StatelessWidget {
 }
 
 class _Shelves extends StatelessWidget {
-  const new({required this.binders, required this.library, required this.personId});
+  const new({required this.binders, required this.library, required this.personId, this.listId});
 
   final List<Binder> binders;
   final Library library;
   final String personId;
+
+  /// L'onglet-collection affiché ; ses nouveaux classeurs y vont.
+  final String? listId;
 
   static const _gap = 6.0;
   static const _side = 18.0;
@@ -309,7 +323,12 @@ class _Shelves extends StatelessWidget {
             ),
             cards: tally.total,
           ),
-      (spine: _NewSpine(onTap: () => editBinder(context, personId: personId)), cards: 0),
+      (
+        spine: _NewSpine(
+          onTap: () => editBinder(context, personId: personId, listId: listId),
+        ),
+        cards: 0,
+      ),
     ];
     return SliverLayoutBuilder(
       builder: (context, constraints) {

@@ -58,7 +58,14 @@ class Person {
 }
 
 class Binder {
-  const new({required this.id, required this.personId, required this.name, this.color = 0, this.illustrator});
+  const new({
+    required this.id,
+    required this.personId,
+    required this.name,
+    this.color = 0,
+    this.illustrator,
+    this.listId,
+  });
 
   factory fromJson(Map<String, dynamic> j) => Binder(
     id: j['id'] as String,
@@ -66,6 +73,7 @@ class Binder {
     name: j['name'] as String,
     color: j['color'] as int? ?? 0,
     illustrator: j['illustrator'] as String?,
+    listId: j['list'] as String?,
   );
 
   final String id;
@@ -76,12 +84,23 @@ class Binder {
   /// Rempli, l'app peut proposer toutes les cartes de cet illustrateur.
   final String? illustrator;
 
-  Binder copyWith({String? personId, String? name, int? color, String? Function()? illustrator}) => Binder(
+  /// L'onglet-collection où ce classeur est rangé (une collection partagée…) ; null pour
+  /// l'onglet « Collection ».
+  final String? listId;
+
+  Binder copyWith({
+    String? personId,
+    String? name,
+    int? color,
+    String? Function()? illustrator,
+    String? Function()? listId,
+  }) => Binder(
     id: id,
     personId: personId ?? this.personId,
     name: name ?? this.name,
     color: color ?? this.color,
     illustrator: illustrator == null ? this.illustrator : illustrator(),
+    listId: listId == null ? this.listId : listId(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -90,24 +109,32 @@ class Binder {
     'name': name,
     'color': color,
     if (illustrator != null) 'illustrator': illustrator,
+    if (listId != null) 'list': listId,
   };
 }
 
-/// Un onglet de l'accueil créé par Pickles (« À vendre », « Prêtées »…) : une liste de
-/// cartes à plat. Une carte y entre par une étiquette et peut rester dans ses classeurs.
+/// Un onglet de l'accueil créé par Pickles. Deux genres : une collection à classeurs, comme
+/// l'onglet « Collection » (une collection partagée avec d'autres…), quand [shelf] ; sinon
+/// une liste de cartes à plat, comme « Hors collection » (« À vendre », « Prêtées »…), où une
+/// carte entre par une étiquette et garde ses classeurs.
 class CardList {
-  const new({required this.id, required this.personId, required this.name});
+  const new({required this.id, required this.personId, required this.name, this.shelf = false});
 
-  factory fromJson(Map<String, dynamic> j) =>
-      CardList(id: j['id'] as String, personId: j['person'] as String, name: j['name'] as String);
+  factory fromJson(Map<String, dynamic> j) => CardList(
+    id: j['id'] as String,
+    personId: j['person'] as String,
+    name: j['name'] as String,
+    shelf: j['kind'] == 'classeurs',
+  );
 
   final String id;
   final String personId;
   final String name;
+  final bool shelf;
 
-  CardList copyWith({String? name}) => CardList(id: id, personId: personId, name: name ?? this.name);
+  CardList copyWith({String? name}) => CardList(id: id, personId: personId, name: name ?? this.name, shelf: shelf);
 
-  Map<String, dynamic> toJson() => {'id': id, 'person': personId, 'name': name};
+  Map<String, dynamic> toJson() => {'id': id, 'person': personId, 'name': name, if (shelf) 'kind': 'classeurs'};
 }
 
 /// Une carte, ou un objet (carte postale, peluche…) quand [objectType] est rempli.
@@ -324,7 +351,7 @@ class Library {
     }
   }
 
-  static const format = 2;
+  static const format = 3;
 
   final List<Person> people;
   final List<Binder> binders;
@@ -389,9 +416,14 @@ class Library {
   Library putBinder(Binder binder) => copyWith(binders: _put(binders, binder, (b) => b.id == binder.id));
   Library putList(CardList list) => copyWith(lists: _put(lists, list, (l) => l.id == list.id));
 
-  /// Les cartes restent : seule l'étiquette de l'onglet disparaît.
+  /// Les cartes restent : seule l'étiquette de l'onglet disparaît, et ses classeurs
+  /// retournent dans l'onglet « Collection ».
   Library removeList(String id) => copyWith(
     lists: lists.where((l) => l.id != id).toList(),
+    binders: [
+      for (final b in binders)
+        if (b.listId == id) b.copyWith(listId: () => null) else b,
+    ],
     items: [
       for (final i in items) i.listIds.contains(id) ? i.copyWith(listIds: i.listIds.where((l) => l != id).toList()) : i,
     ],

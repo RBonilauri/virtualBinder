@@ -7,18 +7,21 @@ import 'package:virtualbinder/theme/theme.dart';
 import 'package:virtualbinder/widgets/choice.dart';
 
 /// Crée un classeur, ou modifie [binder]. Rend le classeur enregistré.
-Future<Binder?> editBinder(BuildContext context, {Binder? binder, String? personId}) => showModalBottomSheet<Binder>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => _BinderForm(binder: binder, personId: personId),
-);
+/// Un nouveau classeur va dans l'onglet-collection [listId] (null : « Collection »).
+Future<Binder?> editBinder(BuildContext context, {Binder? binder, String? personId, String? listId}) =>
+    showModalBottomSheet<Binder>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _BinderForm(binder: binder, personId: personId, listId: listId),
+    );
 
 class _BinderForm extends ConsumerStatefulWidget {
-  const new({this.binder, this.personId});
+  const new({this.binder, this.personId, this.listId});
 
   final Binder? binder;
   final String? personId;
+  final String? listId;
 
   @override
   ConsumerState<_BinderForm> createState() => _BinderFormState();
@@ -29,6 +32,7 @@ class _BinderFormState extends ConsumerState<_BinderForm> {
   late String _artist = widget.binder?.illustrator ?? '';
   late int _color = widget.binder?.color ?? ref.read(libraryProvider).binders.length;
   late String _person = widget.binder?.personId ?? widget.personId ?? ref.read(currentPersonProvider);
+  late String? _list = widget.binder == null ? widget.listId : widget.binder!.listId;
   bool _missingName = false;
 
   @override
@@ -46,6 +50,7 @@ class _BinderFormState extends ConsumerState<_BinderForm> {
       name: name,
       color: _color,
       illustrator: () => artist.isEmpty ? null : artist,
+      listId: () => _list,
     );
     notifier.putBinder(next);
     if (next.personId != _person) notifier.giveBinder(next.id, _person);
@@ -110,6 +115,15 @@ class _BinderFormState extends ConsumerState<_BinderForm> {
               label: (p) => p.name,
               isSelected: (p) => p.id == _person,
               onTap: (p) => setState(() => _person = p.id),
+            ),
+          if (ref.watch(libraryProvider).listsOf(_person).where((l) => l.shelf).toList() case final tabs
+              when tabs.isNotEmpty)
+            ChoiceGroup<String?>(
+              title: 'Dans quel onglet ?',
+              values: [null, for (final t in tabs) t.id],
+              label: (id) => id == null ? 'Collection' : tabs.firstWhere((t) => t.id == id).name,
+              isSelected: (id) => id == _list,
+              onTap: (id) => setState(() => _list = id),
             ),
           Autocomplete<String>(
             initialValue: TextEditingValue(text: _artist),
