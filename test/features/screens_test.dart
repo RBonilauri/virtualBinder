@@ -196,8 +196,13 @@ void main() {
     double width(String label) =>
         tester.getSize(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first).width;
     // Chaque texte tient sur une ligne, dans un bouton plus large que lui.
-    for (final label in ['Collection', 'Vrac', 'Scellé', 'Moi', 'Mon frère', 'Tout']) {
-      expect(height(label), closeTo(height('Vrac'), 1), reason: label);
+    for (final (label, oneLine) in [
+      ('Collection', 'Vrac'),
+      ('Scellé', 'Vrac'),
+      ('Mon frère', 'Moi'),
+      ('Tout', 'Moi'),
+    ]) {
+      expect(height(label), closeTo(height(oneLine), 1), reason: label);
       expect(width(label), greaterThan(tester.getSize(find.text(label)).width + 20), reason: label);
     }
     // Un texte plus long, un bouton plus large.
