@@ -8,22 +8,28 @@ jobs:
     steps:
       - run: |
           python3 - <<'PY'
-          import json, urllib.request, statistics
+          import json, urllib.request, collections, gzip
           def get(url):
               with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "virtualBinder"}), timeout=120) as r:
-                  return json.load(r)
+                  return r.read()
           CM = "https://downloads.s3.cardmarket.com/productCatalog/"
-          guide = {g["idProduct"]: g for g in get(CM + "priceGuide/price_guide_6.json")["priceGuides"]}
-          for pid in [277405, 277404, 315503, 279628, 288290]:
-              print("GUIDE", pid, json.dumps(guide.get(pid)))
-          odd = 0; total = 0; ex = []
-          for g in guide.values():
-              t, a7, a30 = g.get("trend"), g.get("avg7"), g.get("avg30")
-              if not (t and a7 and a30): continue
-              total += 1
-              med = statistics.median([t, a7, a30])
-              if t < med / 5 or t > med * 5:
-                  odd += 1
-                  if len(ex) < 10: ex.append((g["idProduct"], t, a7, a30, g.get("avg1"), g.get("low")))
-          print("TENDANCES ABERRANTES", odd, "sur", total, ex)
+          for name in ["productList/products_nonsingles_6.json", "productList/products_nonsingles_6.json.gz"]:
+              try:
+                  data = json.loads(get(CM + name)); print("OK", name); break
+              except Exception as e:
+                  print("ERR", name, e)
+          print("KEYS", list(data.keys()))
+          prods = data.get("products", [])
+          print("N", len(prods), json.dumps(prods[:3]))
+          print("CATEGORIES", collections.Counter(p.get("categoryName") or p.get("idCategory") for p in prods).most_common(20))
+          guide = {g["idProduct"]: g for g in json.loads(get(CM + "priceGuide/price_guide_6.json"))["priceGuides"]}
+          for word in ["Black Bolt Elite", "Prismatic Evolutions Elite", "Perfect Order", "Ascended Heroes", "Elite Trainer Box", "Mini Tin", "Booster Box", "Destined Rivals"]:
+              hits = [p for p in prods if word.lower() in p["name"].lower()]
+              print("MOT", word, len(hits), [(p["idProduct"], p["name"], p.get("idExpansion"), p.get("categoryName"), (guide.get(p["idProduct"]) or {}).get("trend")) for p in hits[:8]])
+          RAW = "https://raw.githubusercontent.com/RBonilauri/virtualBinder/catalogue/"
+          fr = json.loads(gzip.decompress(get(RAW + "fr.json.gz"))); en = json.loads(gzip.decompress(get(RAW + "en.json.gz")))
+          ens = {s[0]: s[1] for s in en["sets"]}
+          for s in fr["sets"]:
+              if any(w in s[1] for w in ["Équilibre", "Chaos", "Nuit", "30", "Flammes Fant", "Rivalités", "Évolutions Prism"]):
+                  print("SET", s[0], s[1], "->", ens.get(s[0]))
           PY
