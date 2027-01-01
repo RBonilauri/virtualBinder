@@ -24,6 +24,7 @@
 - 1.11.0 : prix Cardmarket du scellé (5 316 produits publiés chaque nuit) ; ETB, boosters et displays reliés d'office quand le produit est évident, choix dans le formulaire sinon.
 - 1.11.1 : rangées sans mot coupé (« Tou t », « Collectio n ») : largeur de chaque bouton selon son texte.
 - 1.12.0 : scellé cherché dans tout Cardmarket (environ 5 300 produits), même hors extension (First Partner, Jour Pokémon, Ultra-Premium, boîtes Pokémon Center), noms français des Pokémon compris ; genre « Collection » ; genre, extension et fiche remplis d'après le produit choisi.
+- 1.12.1 : genre « Bundle » (6 boosters, rangés par Cardmarket parmi les displays) ; « bundle », « lot » ou « pack de 6 boosters » les trouvent.
 
 ## Règles de prix
 | Version | Prix Cardmarket |

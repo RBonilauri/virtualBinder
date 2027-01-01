@@ -57,6 +57,8 @@ void main() {
     (id: 903946, name: 'Delta Reign Build & Battle Box', kind: 'Box Set'),
     (id: 903947, name: 'Delta Reign Build & Battle Box Display', kind: 'Box Set'),
     (id: 903950, name: 'Delta Reign Elite Trainer Box', kind: 'Elite Trainer Boxes'),
+    (id: 903960, name: 'Delta Reign Booster Bundle', kind: 'Display'),
+    (id: 903961, name: 'Delta Reign Booster Box', kind: 'Display'),
   ];
   const catalog = {'': elsewhere, 'me06': deltaReign, 'me03': perfectOrder};
   const setNames = {'me06': 'Règne Delta Delta Reign', 'me03': 'Équilibre Parfait Perfect Order'};
@@ -74,13 +76,19 @@ void main() {
     // Par le nom français de l'extension ; le présentoir après la boîte seule.
     expect(ids('stratégies et combats règne delta'), [903946, 903947]);
     expect(ids('etb equilibre parfait').first, 865390);
+    expect(ids('bundle regne delta'), [903960]);
+    expect(ids('pack de 6 boosters regne delta'), [903960]);
+    expect(ids('lot boosters règne delta'), [903960]);
     expect(ids('zzz'), isEmpty);
     expect(ids('  '), isEmpty);
   });
 
   test('le genre de l’app se déduit du produit', () {
     expect([for (final p in elsewhere) kindOf(p)], ['Collection', 'Collection', 'Autre', 'Coffret', 'Collection']);
-    expect([for (final p in deltaReign) kindOf(p)], ['Coffret', 'Coffret', 'ETB']);
+    expect([for (final p in deltaReign) kindOf(p)], ['Coffret', 'Coffret', 'ETB', 'Bundle', 'Display']);
+    // Le bundle a son genre : il n'empêche plus de relier d'office la boîte de boosters.
+    expect([for (final p in productsFor(deltaReign, 'Bundle')) p.id], [903960]);
+    expect(obvious(productsFor(deltaReign, 'Display'))?.id, 903961);
     expect([for (final p in perfectOrder.skip(7)) kindOf(p)], ['Mini tin', 'Mini tin']);
     expect(productsFor(elsewhere, 'Collection'), hasLength(3));
     expect(sealedById(catalog, 903946)?.setId, 'me06');

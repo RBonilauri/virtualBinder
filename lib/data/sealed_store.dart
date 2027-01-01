@@ -60,6 +60,7 @@ const _categories = {
   'Booster': {'Booster'},
   'ETB': {'Elite Trainer Boxes'},
   'Display': {'Display'},
+  'Bundle': {'Display'},
   'Mini tin': {'Tins'},
   'Tin': {'Tins'},
   'Coffret': {'Box Set', 'Theme Decks', 'Trainer Kits'},
@@ -77,11 +78,20 @@ List<SealedProduct> productsFor(List<SealedProduct> inSet, String kind) {
   bool mini(SealedProduct p) => fold(p.name).contains('mini tin');
   bool collection(SealedProduct p) => fold(p.name).contains('collection');
   return switch (kind) {
+    'Bundle' => list.where(isBundle).toList(),
+    'Display' => list.whereNot(isBundle).toList(),
     'Collection' => list.where(collection).toList(),
     'Mini tin' => list.where(mini).toList(),
     'Tin' => list.whereNot(mini).toList(),
     _ => list,
   };
+}
+
+/// Un bundle de boosters (6 boosters, rangé par Cardmarket parmi les displays), pas le
+/// carton de bundles.
+bool isBundle(SealedProduct p) {
+  final name = fold(p.name);
+  return name.contains('booster bundle') && !RegExp(r'\b(display|case)\b').hasMatch(name);
 }
 
 /// Le genre de l'app d'un produit Cardmarket.
@@ -90,7 +100,7 @@ String kindOf(SealedProduct p) {
   return switch (p.kind) {
     'Booster' => 'Booster',
     'Elite Trainer Boxes' => 'ETB',
-    'Display' => 'Display',
+    'Display' => isBundle(p) ? 'Bundle' : 'Display',
     'Tins' => name.contains('mini tin') ? 'Mini tin' : 'Tin',
     'Blisters' => 'Blister',
     'Box Set' when name.contains('collection') => 'Collection',
@@ -130,7 +140,8 @@ const _frenchWords = {
   'presentoir': 'display',
   'paquet': 'booster',
   'pochette': 'blister',
-  'boutique': 'booster bundle',
+  'lot': 'bundle',
+  'pack': 'bundle',
 };
 
 const _skipped = {'de', 'du', 'des', 'la', 'le', 'les', 'et', 'l', 'd', 'a', 'en', 'pour', 'avec'};
@@ -182,8 +193,13 @@ List<SealedHit> searchSealed(
     final setText = fold(setNames[setId] ?? '');
     for (final p in products) {
       final hay = ' ${fold(p.name)} $setText ';
-      bool has(String w) => hay.contains(' $w');
-      if (wanted.every((w) => has(w) || [words[w], _frenchWords[w]].any((t) => t != null && has(t)))) {
+      // « boosters » trouve aussi « Booster ».
+      bool has(String w) =>
+          hay.contains(' $w') || (w.length > 3 && w.endsWith('s') && hay.contains(' ${w.substring(0, w.length - 1)} '));
+      // « pack de 6 boosters » : le 6 d'un bundle n'est pas dans son nom.
+      if (wanted.every(
+        (w) => has(w) || (w == '6' && isBundle(p)) || [words[w], _frenchWords[w]].any((t) => t != null && has(t)),
+      )) {
         hits.add((setId: setId, product: p));
       }
     }
