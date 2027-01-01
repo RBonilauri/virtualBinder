@@ -315,7 +315,7 @@ void main() {
     expect(find.text('Lombre'), findsOneWidget);
     await tapOn(tester, find.text('Manquantes'));
     expect(find.text('Lombre'), findsNothing);
-    expect(find.textContaining('cherchée'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'cherchée$')), findsOneWidget);
   });
 
   testWidgets('un classeur se range par date de sortie, la plus ancienne d’abord', (tester) async {
