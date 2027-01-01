@@ -19,6 +19,7 @@
 - 1.8.2 : sans prix Cardmarket, une carte vaut son prix payé (cartes obscures), sans compter dans les écarts.
 - 1.9.0 : « + » demande le genre d'onglet : collection à classeurs (collections partagées) ou cartes à plat.
 - 1.9.1 : prix Cardmarket = médiane de la tendance, du prix moyen et des moyennes 7 et 30 jours (695 tendances Cardmarket cassées, dont Kaimorse ex Gardiens du Pouvoir à 0,02 €).
+- 1.10.0 : propriétaires (Moi, RY, RL, RV…) avec chacun Collection, Vrac (ex Hors collection) et Scellé ; pastille « Tout » ; onglets transformables en propriétaires depuis Options.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
@@ -50,5 +51,5 @@ Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %
 7. Formulaire à la main sans photo obligatoire.
 8. Sous-titre de fiche qui répète le numéro.
 
-## Hors collection
-Livré en 1.5.0 : volet à plat ; depuis la 1.7.1, mêmes tris que les classeurs. Pistes : vendre depuis ce volet (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout.
+## Vrac et scellé
+Vrac (ex Hors collection) livré en 1.5.0, renommé en 1.10.0. Scellé depuis la 1.10.0 : valeur = prix payé. Pistes : prix Cardmarket du scellé (Cardmarket publie aussi un fichier des produits non unitaires, à vérifier), vendre depuis ces volets (lien avec la compta Cardmarket), origine « Booster » proposée d'office à l'ajout en vrac.
