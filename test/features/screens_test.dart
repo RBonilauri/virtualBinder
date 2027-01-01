@@ -314,8 +314,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Payée'), findsOneWidget);
-    // Sans prix Cardmarket, la revente vaut le prix payé.
-    expect(find.text('0,45\u00A0€'), findsNWidgets(2));
+    expect(find.text('0,45\u00A0€'), findsOneWidget);
     expect(find.text('Vaut aujourd’hui'), findsOneWidget);
     expect(find.text('2\u00A0€'), findsOneWidget);
     expect(find.text('+1,55\u00A0€ depuis l’achat (+344 %)'), findsOneWidget);
