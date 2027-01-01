@@ -25,6 +25,7 @@
 - 1.11.1 : rangées sans mot coupé (« Tou t », « Collectio n ») : largeur de chaque bouton selon son texte.
 - 1.12.0 : scellé cherché dans tout Cardmarket (environ 5 300 produits), même hors extension (First Partner, Jour Pokémon, Ultra-Premium, boîtes Pokémon Center), noms français des Pokémon compris ; genre « Collection » ; genre, extension et fiche remplis d'après le produit choisi.
 - 1.12.1 : genre « Bundle » (6 boosters, rangés par Cardmarket parmi les displays) ; « bundle », « lot » ou « pack de 6 boosters » les trouvent.
+- 1.13.0 : entonnoir à gauche de la mosaïque, dans les classeurs et les onglets à plat (vrac, onglets à soi) : nom, extension, numéro ou illustrateur, rareté, valeur du jour, extension, langue, version, état, provenance, doubles.
 
 ## Règles de prix
 | Version | Prix Cardmarket |

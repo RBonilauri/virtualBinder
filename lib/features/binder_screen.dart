@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
 import 'package:virtualbinder/data/prices.dart';
+import 'package:virtualbinder/domain/card_filter.dart';
 import 'package:virtualbinder/domain/catalog.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/rarity.dart';
@@ -14,6 +15,7 @@ import 'package:virtualbinder/features/binder_form.dart';
 import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/shelf_screen.dart';
 import 'package:virtualbinder/theme/theme.dart';
+import 'package:virtualbinder/widgets/card_filter_sheet.dart';
 import 'package:virtualbinder/widgets/choice.dart';
 import 'package:virtualbinder/widgets/pocket_grid.dart';
 
@@ -37,9 +39,10 @@ class BinderScreen extends ConsumerStatefulWidget {
 class _BinderScreenState extends ConsumerState<BinderScreen> {
   _Filter _filter = _Filter.all;
   _Sort _sort = _Sort.released;
+  CardFilter _cardFilter = CardFilter.none;
 
   List<Item> _visible(List<Item> items, Map<String, double> values, Catalog catalog) {
-    final kept = items
+    final kept = applyFilter(_cardFilter, items, catalog, values)
         .where(
           (i) => switch (_filter) {
             _Filter.all => true,
@@ -119,6 +122,12 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
       appBar: AppBar(
         title: Text(binder?.name ?? 'Vrac'),
         actions: [
+          FilterButton(
+            items: items.where((i) => !i.isObject).toList(),
+            values: values,
+            filter: _cardFilter,
+            onChanged: (f) => setState(() => _cardFilter = f),
+          ),
           IconButton(
             tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',
             icon: Icon(ref.watch(columnsProvider) == 3 ? Icons.grid_view : Icons.view_module_outlined),
@@ -211,6 +220,14 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
                             ),
                         ],
                       ),
+                      if (!_cardFilter.isEmpty) ...[
+                        const SizedBox(height: 6),
+                        FilterSummary(
+                          shown: cards.length,
+                          total: items.where((i) => !i.isObject).length,
+                          onClear: () => setState(() => _cardFilter = CardFilter.none),
+                        ),
+                      ],
                       if (binder?.illustrator case final artist?) ...[
                         const SizedBox(height: 10),
                         OutlinedButton(

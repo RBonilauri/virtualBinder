@@ -189,6 +189,41 @@ void main() {
     expect(find.text('ETB'), findsNothing);
   });
 
+  testWidgets('l’entonnoir filtre les cartes d’un classeur et du vrac', (tester) async {
+    await open(tester, sample(), home: const BinderScreen(binderId: 'a'));
+    await tapOn(tester, find.byTooltip('Filtrer'));
+    await tester.enterText(find.widgetWithText(TextField, 'Nom, extension, numéro ou illustrateur'), 'lombre');
+    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Voir 1 carte'));
+    expect(find.text('Filtre : 1 sur 3'), findsOneWidget);
+    expect(find.byTooltip('Filtrer (1 choix)'), findsOneWidget);
+    await tapOn(tester, find.text('Effacer le filtre'));
+    expect(find.textContaining('Filtre :'), findsNothing);
+  });
+
+  testWidgets('dans le vrac, l’entonnoir est juste à gauche de la mosaïque', (tester) async {
+    final loose = sample().copyWith(
+      items: [
+        ...sample().items,
+        const Item(id: '9', personId: 'moi', name: 'Mewtwo', setName: '151', quantity: 2),
+        const Item(id: '10', personId: 'moi', name: 'Pikachu', setName: '151'),
+      ],
+    );
+    await open(tester, loose);
+    await tapOn(tester, find.text('Vrac'));
+    final funnel = tester.getCenter(find.byTooltip('Filtrer'));
+    final grid = tester.getCenter(
+      find.byWidgetPredicate(
+        (w) => w is IconButton && (w.tooltip == 'Cartes plus grandes' || w.tooltip == 'Plus de cartes par ligne'),
+      ),
+    );
+    expect(funnel.dx, lessThan(grid.dx));
+    await tapOn(tester, find.byTooltip('Filtrer'));
+    await tapOn(tester, find.text('Seulement les doubles'));
+    await tapOn(tester, find.text('Voir 1 carte'));
+    expect(find.text('Filtre : 1 sur 2'), findsOneWidget);
+  });
+
   testWidgets('le scellé se cherche sur Cardmarket, même hors extension et en français', (tester) async {
     final published = gzip.encode(
       utf8.encode(

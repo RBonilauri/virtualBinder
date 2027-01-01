@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:virtualbinder/app/state.dart';
+import 'package:virtualbinder/domain/card_filter.dart';
 import 'package:virtualbinder/domain/library.dart';
 import 'package:virtualbinder/domain/rarity.dart';
 import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/shelf_screen.dart';
 import 'package:virtualbinder/theme/theme.dart';
+import 'package:virtualbinder/widgets/card_filter_sheet.dart';
 import 'package:virtualbinder/widgets/fill_row.dart';
 import 'package:virtualbinder/widgets/pocket_grid.dart';
 
@@ -40,10 +42,11 @@ class AsideCards extends ConsumerStatefulWidget {
 
 class _AsideCardsState extends ConsumerState<AsideCards> {
   _Sort _sort = _Sort.value;
+  CardFilter _filter = CardFilter.none;
 
   List<Item> get _sorted {
     final values = widget.values;
-    final list = [...widget.items];
+    final list = applyFilter(_filter, [...widget.items], ref.read(catalogProvider), values).toList();
     switch (_sort) {
       case _Sort.name:
         list.sort((a, b) => fold(a.name).compareTo(fold(b.name)));
@@ -74,6 +77,8 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(catalogProvider);
+    final shown = _sorted;
     if (widget.items.isEmpty) {
       return SliverPadding(
         padding: const EdgeInsets.fromLTRB(Sober.gutter, 20, Sober.gutter, 0),
@@ -109,6 +114,12 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
                     ),
                   ),
                 ),
+                FilterButton(
+                  items: widget.items,
+                  values: widget.values,
+                  filter: _filter,
+                  onChanged: (f) => setState(() => _filter = f),
+                ),
                 IconButton(
                   tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',
                   icon: Icon(ref.watch(columnsProvider) == 3 ? Icons.grid_view : Icons.view_module_outlined),
@@ -118,8 +129,19 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
             ),
           ),
         ),
+        if (!_filter.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(Sober.gutter, 0, Sober.gutter - 8, 6),
+            sliver: SliverToBoxAdapter(
+              child: FilterSummary(
+                shown: shown.length,
+                total: widget.items.length,
+                onClear: () => setState(() => _filter = CardFilter.none),
+              ),
+            ),
+          ),
         PocketGrid(
-          items: _sorted,
+          items: shown,
           values: widget.values,
           onTap: (item) => push(context, CardScreen(itemId: item.id)),
         ),
