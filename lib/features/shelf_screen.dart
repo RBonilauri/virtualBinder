@@ -17,6 +17,7 @@ import 'package:virtualbinder/features/stats_screen.dart';
 import 'package:virtualbinder/features/wanted_screen.dart';
 import 'package:virtualbinder/theme/theme.dart';
 import 'package:virtualbinder/widgets/choice.dart';
+import 'package:virtualbinder/widgets/fill_row.dart';
 import 'package:virtualbinder/widgets/update_card.dart';
 
 void push(BuildContext context, Widget screen) =>
@@ -156,24 +157,25 @@ class ShelfScreen extends ConsumerWidget {
                     const Padding(padding: EdgeInsets.only(right: 12), child: UpdateCard()),
                     if (library.people.length > 1) ...[
                       const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final p in library.people)
-                            Choice(
-                              label: p.name,
-                              selected: !all && p.id == person.id,
-                              onPaper: true,
-                              onTap: () => ref.read(currentPersonProvider.notifier).show(p.id),
-                            ),
-                          Choice(
-                            label: 'Tout',
-                            selected: all,
-                            onPaper: true,
-                            onTap: () => ref.read(currentPersonProvider.notifier).show(everyone),
-                          ),
-                        ],
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: FillRow(
+                          labels: [for (final p in library.people) p.name, 'Tout'],
+                          spacing: 8,
+                          builder: (i) => i < library.people.length
+                              ? Choice(
+                                  label: library.people[i].name,
+                                  selected: !all && library.people[i].id == person.id,
+                                  onPaper: true,
+                                  onTap: () => ref.read(currentPersonProvider.notifier).show(library.people[i].id),
+                                )
+                              : Choice(
+                                  label: 'Tout',
+                                  selected: all,
+                                  onPaper: true,
+                                  onTap: () => ref.read(currentPersonProvider.notifier).show(everyone),
+                                ),
+                        ),
                       ),
                     ],
                     if (!empty) ...[

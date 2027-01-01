@@ -20,6 +20,7 @@
 - 1.9.0 : « + » demande le genre d'onglet : collection à classeurs (collections partagées) ou cartes à plat.
 - 1.9.1 : prix Cardmarket = médiane de la tendance, du prix moyen et des moyennes 7 et 30 jours (695 tendances Cardmarket cassées, dont Kaimorse ex Gardiens du Pouvoir à 0,02 €).
 - 1.10.0 : propriétaires (Moi, RY, RL, RV…) avec chacun Collection, Vrac (ex Hors collection) et Scellé ; pastille « Tout » ; onglets transformables en propriétaires depuis Options.
+- 1.10.1 : rangées des propriétaires et des volets sur toute la largeur (défilent de côté si elles ne tiennent pas).
 
 ## Règles de prix
 | Version | Prix Cardmarket |

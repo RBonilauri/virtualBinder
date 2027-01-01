@@ -7,6 +7,7 @@ import 'package:virtualbinder/domain/text.dart';
 import 'package:virtualbinder/features/card_screen.dart';
 import 'package:virtualbinder/features/shelf_screen.dart';
 import 'package:virtualbinder/theme/theme.dart';
+import 'package:virtualbinder/widgets/fill_row.dart';
 import 'package:virtualbinder/widgets/pocket_grid.dart';
 
 enum _Sort {
@@ -152,42 +153,41 @@ class ShelfTabs extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: const BoxDecoration(color: Sober.chip, borderRadius: Sober.radius),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (final (id, label) in tabs)
-              Semantics(
-                selected: current == id,
-                button: true,
-                child: Material(
-                  color: current == id ? Sober.white : Colors.transparent,
-                  borderRadius: const BorderRadius.all(Radius.circular(8)),
-                  child: InkWell(
-                    borderRadius: const BorderRadius.all(Radius.circular(8)),
-                    onTap: () => ref.read(shelfTabProvider.notifier).show(id),
-                    onLongPress: lists.any((l) => l.id == id) ? () => _manage(context, ref, id) : null,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Center(
-                          widthFactor: 1,
-                          child: Text(label, style: style.copyWith(color: current == id ? Sober.ink : Sober.soft)),
-                        ),
-                      ),
+      child: FillRow(
+        labels: [for (final (_, label) in tabs) label],
+        builder: (i) {
+          final (id, label) = tabs[i];
+          return Semantics(
+            selected: current == id,
+            button: true,
+            child: Material(
+              color: current == id ? Sober.white : Colors.transparent,
+              borderRadius: const BorderRadius.all(Radius.circular(8)),
+              child: InkWell(
+                borderRadius: const BorderRadius.all(Radius.circular(8)),
+                onTap: () => ref.read(shelfTabProvider.notifier).show(id),
+                onLongPress: lists.any((l) => l.id == id) ? () => _manage(context, ref, id) : null,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44, minWidth: 64),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(label, style: style.copyWith(color: current == id ? Sober.ink : Sober.soft)),
                     ),
                   ),
                 ),
               ),
-            if (canAdd)
-              IconButton(
+            ),
+          );
+        },
+        trailing: canAdd
+            ? IconButton(
                 tooltip: 'Nouvel onglet',
                 icon: const Icon(Icons.add, color: Sober.soft),
                 onPressed: () => _create(context, ref),
-              ),
-          ],
-        ),
+              )
+            : null,
       ),
     );
   }

@@ -188,6 +188,16 @@ void main() {
     expect(find.text('ETB'), findsNothing);
   });
 
+  testWidgets('les rangées de propriétaires et de volets prennent toute la largeur', (tester) async {
+    await open(tester, sample());
+    double width(String label) =>
+        tester.getSize(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first).width;
+    // Parts égales, bien plus larges que le texte.
+    expect(width('Vrac'), closeTo(width('Scellé'), 1));
+    expect(width('Vrac'), greaterThan(tester.getSize(find.text('Vrac')).width + 40));
+    expect(width('Moi'), closeTo(width('Tout'), 1));
+  });
+
   testWidgets('la pastille Tout additionne les propriétaires', (tester) async {
     await open(tester, sample());
     await tapOn(tester, find.text('Tout'));
