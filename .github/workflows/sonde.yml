@@ -6,38 +6,24 @@ jobs:
   sonde:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
       - run: |
           python3 - <<'PY'
-          import json, urllib.request, gzip, sys, collections
-          sys.path.insert(0, ".")
-          import prices
+          import json, urllib.request, statistics
           def get(url):
               with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "virtualBinder"}), timeout=120) as r:
-                  return r.read()
-          RAW = "https://raw.githubusercontent.com/RBonilauri/virtualBinder/catalogue/"
-          memory = json.loads(get(RAW + "liens-cardmarket.json"))
-          cards = prices.card_ids(json.loads(gzip.decompress(get(RAW + "en.json.gz"))))
+                  return json.load(r)
           CM = "https://downloads.s3.cardmarket.com/productCatalog/"
-          products = {p["idProduct"]: p for p in json.loads(get(CM + "productList/products_singles_6.json"))["products"]}
-          guide = {g["idProduct"]: g for g in json.loads(get(CM + "priceGuide/price_guide_6.json"))["priceGuides"]}
-          sure = prices.trusted_links(cards, memory["links"], products)
-          found = prices.resolve(cards, memory, products)
-          old = memory["links"]
-          print("TCGDEX", len(old), "SURS", len(sure), "RETENUS", len(found))
-          print("CHANGES", sum(1 for c in found if c in old and old[c] != found[c]), "NOUVEAUX", sum(1 for c in found if c not in old), "PERDUS", sum(1 for c in old if c not in found))
-          names = {c[0]: c for c in cards}
-          def show(c):
-              p = found.get(c)
-              print("CAS", c, names[c][3], "->", p, products.get(p, {}).get("name"), products.get(p, {}).get("dateAdded"), "tendance", (guide.get(p) or {}).get("trend"), "| TCGdex", old.get(c))
-          print("PRIX", len(prices.price_table(found, guide)))
-          sets = collections.Counter(c[1] for c in cards)
-          got = collections.Counter(c[1] for c in cards if c[0] in found)
-          for sid in ["bwp", "dpp", "np", "gym1", "gym2", "sma", "tk-xy-n", "sve", "pop7", "ru1"]:
-              print("SET", sid, got[sid], "/", sets[sid])
-          for c in ["bwp-BW87", "bwp-BW90", "bwp-BW94", "bwp-BW97", "gym1-2", "sma-SV49", "np-15", "dpp-DP11"]:
-              if c in names: show(c)
-          mews = [c for c in cards if "Ancient Mew" in c[3] or c[3] == "Mew" and c[1] in ("np", "wp", "basep")]
-          print("MEWS", mews[:8])
-          for c in mews[:4]: show(c[0])
+          guide = {g["idProduct"]: g for g in get(CM + "priceGuide/price_guide_6.json")["priceGuides"]}
+          for pid in [277405, 277404, 315503, 279628, 288290]:
+              print("GUIDE", pid, json.dumps(guide.get(pid)))
+          odd = 0; total = 0; ex = []
+          for g in guide.values():
+              t, a7, a30 = g.get("trend"), g.get("avg7"), g.get("avg30")
+              if not (t and a7 and a30): continue
+              total += 1
+              med = statistics.median([t, a7, a30])
+              if t < med / 5 or t > med * 5:
+                  odd += 1
+                  if len(ex) < 10: ex.append((g["idProduct"], t, a7, a30, g.get("avg1"), g.get("low")))
+          print("TENDANCES ABERRANTES", odd, "sur", total, ex)
           PY
