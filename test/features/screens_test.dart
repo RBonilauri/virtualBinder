@@ -78,11 +78,13 @@ void main() {
     await open(tester, sample());
     expect(find.text('Komiya'), findsOneWidget);
     expect(find.text('1\nsur 3'), findsOneWidget);
-    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('0,45\u00A0€'), findsNWidgets(2));
     await tapOn(tester, find.text('Mon frère'));
     expect(find.text('Komiya'), findsNothing);
     expect(find.text('Turbo'), findsOneWidget);
-    expect(find.text('2,50\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('2,50\u00A0€'), findsNWidgets(2));
   });
 
   testWidgets('une carte sans classeur est hors collection', (tester) async {
@@ -93,7 +95,8 @@ void main() {
       Library(people: library.people, binders: library.binders, items: [...library.items, pull]),
     );
     // Elle ne compte pas dans la collection.
-    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('0,45\u00A0€'), findsNWidgets(2));
     expect(find.text('Dracaufeu ex'), findsNothing);
     await tapOn(tester, find.text('Hors collection').last);
     expect(find.text('Dracaufeu ex'), findsOneWidget);
@@ -101,7 +104,8 @@ void main() {
     // Les doubles comptent dans le nombre de cartes et dans l'achat.
     expect(find.text('2'), findsWidgets);
     expect(find.text('cartes'), findsOneWidget);
-    expect(find.text('24\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('24\u00A0€'), findsNWidgets(2));
     expect(find.text('Hors collection'), findsNWidgets(2));
     // Mêmes tris que dans un classeur.
     await tapOn(tester, find.byTooltip('Trier'));
@@ -113,7 +117,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Dracaufeu ex'), findsNothing);
     await tapOn(tester, find.text('Collection'));
-    expect(find.text('24,45\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('24,45\u00A0€'), findsNWidgets(2));
     expect(find.text('Ma collection'), findsOneWidget);
   });
 
@@ -130,7 +135,8 @@ void main() {
     app.read(libraryProvider.notifier).putItem(app.read(libraryProvider).item('1')!.copyWith(listIds: [list.id]));
     await tester.pumpAndSettle();
     expect(find.text('Lugulabre'), findsOneWidget);
-    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('0,45\u00A0€'), findsNWidgets(2));
     // Une carte sans classeur rangée dans un onglet à soi n'est plus « hors collection ».
     app.read(libraryProvider.notifier).putItem(Item(id: '8', personId: 'moi', name: 'Zoroark', listIds: [list.id]));
     await tapOn(tester, find.text('Hors collection'));
@@ -308,7 +314,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Payée'), findsOneWidget);
-    expect(find.text('0,45\u00A0€'), findsOneWidget);
+    // Sans prix Cardmarket, la revente vaut le prix payé.
+    expect(find.text('0,45\u00A0€'), findsNWidgets(2));
     expect(find.text('Vaut aujourd’hui'), findsOneWidget);
     expect(find.text('2\u00A0€'), findsOneWidget);
     expect(find.text('+1,55\u00A0€ depuis l’achat (+344 %)'), findsOneWidget);
