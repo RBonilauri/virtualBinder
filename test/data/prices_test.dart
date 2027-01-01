@@ -43,16 +43,16 @@ void main() {
   });
 
   test('sans prix Cardmarket, la carte vaut au moins son prix payé', () {
-    final promo = card(variant: 'Poké Ball').copyWith(price: 12);
+    final promo = card(variant: 'Poké Ball').copyWith(price: () => 12);
     expect(valueOf(promo, price), 12);
     expect(isEstimate(promo, price), isTrue);
-    expect(valueOf(card().copyWith(price: 12), null), 12);
+    expect(valueOf(card().copyWith(price: () => 12), null), 12);
     // Avec un prix Cardmarket, c'est lui qui compte, même plus bas que le prix payé.
-    expect(valueOf(card().copyWith(price: 12), price), 10);
-    expect(isEstimate(card().copyWith(price: 12), price), isFalse);
+    expect(valueOf(card().copyWith(price: () => 12), price), 10);
+    expect(isEstimate(card().copyWith(price: () => 12), price), isFalse);
     // Ni prix Cardmarket ni prix payé : pas de valeur, jamais 0.
     expect(valueOf(card(), null), isNull);
-    expect(valueOf(card(object: 'peluche').copyWith(price: 12), null), isNull);
+    expect(valueOf(card(object: 'peluche').copyWith(price: () => 12), null), isNull);
   });
 
   test('chaque version va chercher le bon prix', () {
