@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:virtualbinder/data/catalog_store.dart';
 import 'package:virtualbinder/domain/library.dart';
 
-/// Tendance Cardmarket d'une carte : relevé de la nuit, ou TCGdex à défaut.
+/// Prix Cardmarket d'une carte : relevé de la nuit (médiane des chiffres Cardmarket), ou tendance TCGdex à défaut.
 class MarketPrice {
   const new({required this.at, this.normal, this.holo});
 

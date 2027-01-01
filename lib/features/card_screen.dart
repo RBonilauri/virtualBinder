@@ -182,7 +182,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                   const SizedBox(height: 6),
                   Text(
                     marketPrice != null
-                        ? 'Tendance Cardmarket ${euros(marketPrice)}'
+                        ? 'Prix Cardmarket ${euros(marketPrice)}'
                               '${share < 1 ? ', état ${item.condition} : ${(share * 100).round()} %' : ''}'
                         : market == null
                         ? 'Prix Cardmarket pas encore relevé'

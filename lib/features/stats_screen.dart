@@ -87,7 +87,7 @@ class StatsScreen extends ConsumerWidget {
           Text(
             valued == 0
                 ? 'L’app peut relever la tendance Cardmarket de tes cartes reconnues.'
-                : 'Tendance Cardmarket de $valued cartes sur ${cards.length}, selon leur état. '
+                : 'Prix Cardmarket de $valued cartes sur ${cards.length}, selon leur état. '
                       'Les autres n’ont pas de prix fiable.',
           ),
           if (paidCompared > 0) ...[

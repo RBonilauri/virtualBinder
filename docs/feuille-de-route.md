@@ -18,6 +18,7 @@
 - 1.8.1 : recherche, nom exact d'abord (« N » de la Collection Classique 30ᵉ Anniversaire était noyée sous les noms en N).
 - 1.8.2 : sans prix Cardmarket, une carte vaut son prix payé (cartes obscures), sans compter dans les écarts.
 - 1.9.0 : « + » demande le genre d'onglet : collection à classeurs (collections partagées) ou cartes à plat.
+- 1.9.1 : prix Cardmarket = médiane de la tendance, du prix moyen et des moyennes 7 et 30 jours (695 tendances Cardmarket cassées, dont Kaimorse ex Gardiens du Pouvoir à 0,02 €).
 
 ## Règles de prix
 | Version | Prix Cardmarket |

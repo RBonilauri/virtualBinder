@@ -179,15 +179,28 @@ def positive(value):
     return value if isinstance(value, (int, float)) and value > 0 else None
 
 
+def robust(g, suffix=""):
+    """Le prix d'une fiche : la médiane de la tendance, du prix moyen et des moyennes sur 7
+    et 30 jours. La tendance Cardmarket est parfois cassée (Kaimorse ex des Gardiens du
+    Pouvoir : 0,02 € pour des ventes autour de 25 €) ; une médiane résiste à un chiffre fou."""
+    values = sorted(
+        v for v in (positive(g.get(f"{name}{suffix}")) for name in ("trend", "avg", "avg7", "avg30")) if v
+    )
+    if not values:
+        return None
+    middle = len(values) // 2
+    return values[middle] if len(values) % 2 else round((values[middle - 1] + values[middle]) / 2, 2)
+
+
 def price_table(links, guide):
-    """{id: [tendance, tendance reverse]} ; une moyenne sur 30 jours si la tendance manque."""
+    """{id: [normale, reverse]}, chacun la médiane des chiffres Cardmarket (voir robust)."""
     rows = {}
     for card_id, product in links.items():
         g = guide.get(product)
         if not g:
             continue
-        normal = positive(g.get("trend")) or positive(g.get("avg30"))
-        reverse = positive(g.get("trend-holo")) or positive(g.get("avg30-holo"))
+        normal = robust(g)
+        reverse = robust(g, "-holo")
         if normal or reverse:
             rows[card_id] = [normal, reverse]
     return rows

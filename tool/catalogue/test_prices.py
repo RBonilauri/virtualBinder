@@ -115,6 +115,13 @@ class PricesTest(unittest.TestCase):
         }
         self.assertEqual(prices.price_table({"a": 1, "b": 2, "c": 3, "d": 4}, guide), {"a": [29.84, 11.34], "b": [4.5, None]})
 
+    def test_a_broken_trend_does_not_win(self):
+        # Kaimorse ex des Gardiens du Pouvoir, guide du 2027-01-01.
+        walrein = {"avg": 24.17, "trend": 0.02, "avg7": 28.05, "avg30": 164.38,
+                   "avg-holo": None, "trend-holo": 25.62, "avg7-holo": 23.12, "avg30-holo": 18.55}
+        self.assertEqual(prices.robust(walrein), 26.11)
+        self.assertEqual(prices.robust(walrein, "-holo"), 23.12)
+
 
 if __name__ == "__main__":
     unittest.main()
