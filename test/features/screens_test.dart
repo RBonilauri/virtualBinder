@@ -164,6 +164,17 @@ void main() {
     expect(x('Celebi') < x('Lugulabre') && x('Lugulabre') < x('Sans date'), isTrue);
   });
 
+  testWidgets('une carte obscure vaut son prix payé, sans écart inventé', (tester) async {
+    const library = Library(
+      people: [Person(id: 'moi', name: 'Moi')],
+      items: [Item(id: '1', personId: 'moi', name: 'Promo chinoise', price: 8)],
+    );
+    await open(tester, library, home: const CardScreen(itemId: '1'));
+    expect(find.text('8\u00A0€'), findsNWidgets(2));
+    expect(find.text('Sans prix Cardmarket : valeur estimée au prix payé'), findsOneWidget);
+    expect(find.textContaining('depuis l’achat'), findsNothing);
+  });
+
   testWidgets('trier un classeur par rareté, les plus rares d’abord', (tester) async {
     const library = Library(
       people: [Person(id: 'moi', name: 'Moi')],

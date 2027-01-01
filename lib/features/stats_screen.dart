@@ -52,7 +52,7 @@ class StatsScreen extends ConsumerWidget {
       values[i.id] = v;
       value += v * i.quantity;
       valued++;
-      if (i.price != null) {
+      if (i.price != null && !isEstimate(i, prices.prices[i.catalogId])) {
         paidCompared += i.price! * i.quantity;
         worthCompared += v * i.quantity;
       }

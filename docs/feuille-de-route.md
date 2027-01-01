@@ -16,6 +16,7 @@
 - 1.7.2 : « Hors collection » sans les cartes rangées dans un onglet à soi.
 - 1.8.0 : tri « Les plus rares » dans les classeurs et les onglets.
 - 1.8.1 : recherche, nom exact d'abord (« N » de la Collection Classique 30ᵉ Anniversaire était noyée sous les noms en N).
+- 1.8.2 : sans prix Cardmarket, une carte vaut son prix payé (cartes obscures), sans compter dans les écarts.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
@@ -27,7 +28,7 @@
 | Cosmos ancienne | à déterminer |
 | Réimpression tamponnée d'une extension spéciale (ex. Trick or Trade « BOO BST 089 » = Nosferapti 089 de Styles de combat avec le tampon citrouille) | page à part dans l'extension Cardmarket spéciale, jamais le prix de la carte d'origine |
 
-Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %, PL 45 %, PO 30 %. Dans le doute : pas de prix.
+Valeur = tendance × part selon l'état : MT/NM 100 %, EX 85 %, GD 70 %, LP 60 %, PL 45 %, PO 30 %. Dans le doute : pas de prix Cardmarket ; la carte vaut alors son prix payé s'il est noté (cartes obscures, règle de Pickles du 2027-01-01).
 
 ## Constats
 - Cardmarket publie chaque nuit `price_guide_6.json` et `products_singles_6.json` (downloads.s3.cardmarket.com/productCatalog/…). Les noms de produits ne disent pas la version ; les versions d'une carte partagent `idMetacard`.

@@ -49,7 +49,9 @@ class ShelfScreen extends ConsumerWidget {
     final worth = owned.fold<double>(0, (sum, i) => sum + (values[i.id] ?? 0) * i.quantity);
     final spent = Tally.of(items).spent;
     // L'écart ne compte que les cartes dont on connaît le prix payé et la valeur.
-    final known = owned.where((i) => i.price != null && values[i.id] != null);
+    // L'écart ne compte que les cartes au prix Cardmarket connu : une valeur estimée au prix
+    // payé ne dit rien de ce qu'elle a gagné.
+    final known = owned.where((i) => i.price != null && marketValueOf(i, prices[i.catalogId]) != null);
     final gained = known.fold<double>(0, (sum, i) => sum + (values[i.id]! - i.price!) * i.quantity);
     final text = Theme.of(context).textTheme;
     final empty = library.binders.isEmpty && library.items.isEmpty;

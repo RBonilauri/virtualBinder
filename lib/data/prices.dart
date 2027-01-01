@@ -57,14 +57,23 @@ VersionKind versionKind(String variant) {
 /// des cartes NM : une carte plus abîmée se vend moins cher.
 const conditionShare = {'MT': 1.0, 'NM': 1.0, 'EX': .85, 'GD': .7, 'LP': .6, 'PL': .45, 'PO': .3};
 
-/// Ce que vaut aujourd'hui un exemplaire de [item], son état compris. Null sans prix fiable.
-/// Un état non noté compte comme NM.
-double? valueOf(Item item, MarketPrice? price) {
+/// Ce que vaut un exemplaire de [item] d'après Cardmarket, son état compris. Null sans prix
+/// Cardmarket. Un état non noté compte comme NM.
+double? marketValueOf(Item item, MarketPrice? price) {
   if (item.isObject) return null;
   final base = price?.of(item);
   if (base == null) return null;
   return base * (conditionShare[item.condition] ?? 1);
 }
+
+/// Ce que vaut aujourd'hui un exemplaire de [item] : le prix Cardmarket, ou à défaut le prix
+/// payé. Règle de Pickles : une carte obscure (promo chinoise, indonésienne…) se revend au
+/// moins ce qu'elle a coûté. Null sans l'un ni l'autre.
+double? valueOf(Item item, MarketPrice? price) => marketValueOf(item, price) ?? (item.isObject ? null : item.price);
+
+/// Vrai quand la valeur de [item] n'est que son prix payé, faute de prix Cardmarket.
+bool isEstimate(Item item, MarketPrice? price) =>
+    !item.isObject && marketValueOf(item, price) == null && item.price != null;
 
 class PriceStore {
   new(this.file, this.client, {DateTime Function()? now}) : _now = now ?? DateTime.now;

@@ -69,6 +69,7 @@ class _CardScreenState extends ConsumerState<CardScreen> {
     final market = ref.watch(pricesProvider.select((s) => s.prices[item.catalogId]));
     final marketPrice = market?.of(item);
     final value = valueOf(item, market);
+    final estimated = isEstimate(item, market);
     final share = conditionShare[item.condition] ?? 1;
     final binders = [for (final id in item.binderIds) ?library.binder(id)];
     final back = binders.isEmpty ? binderColors[6] : binderColor(binders.first.color);
@@ -170,11 +171,14 @@ class _CardScreenState extends ConsumerState<CardScreen> {
                     ],
                   ),
                 ),
-                if (value != null && item.price != null) ...[
+                if (value != null && item.price != null && !estimated) ...[
                   const SizedBox(height: 8),
                   Text(gap(value - item.price!, item.price!), style: text.titleMedium),
                 ],
-                if (item.catalogId != null) ...[
+                if (estimated) ...[
+                  const SizedBox(height: 6),
+                  Text('Sans prix Cardmarket : valeur estimée au prix payé', style: text.bodySmall),
+                ] else if (item.catalogId != null) ...[
                   const SizedBox(height: 6),
                   Text(
                     marketPrice != null
