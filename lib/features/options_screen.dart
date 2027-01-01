@@ -68,6 +68,37 @@ class OptionsScreen extends ConsumerWidget {
     }
   }
 
+  /// RY, RL… créés comme onglets deviennent des propriétaires, avec leurs cartes.
+  Future<void> _toOwners(BuildContext context, WidgetRef ref) async {
+    final library = ref.read(libraryProvider);
+    final counts = <String, int>{};
+    for (final l in library.lists.where((l) => !l.shelf)) {
+      final name = l.name.trim();
+      counts[name] = (counts[name] ?? 0) + library.itemsInList(l.id).length;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Transformer tes onglets en propriétaires ?'),
+        content: Text(
+          '${[for (final MapEntry(:key, :value) in counts.entries) '$key : ${count(value, 'carte')}'].join('\n')}\n\n'
+          'Chacun devient un propriétaire, comme toi, avec sa collection, son vrac et son scellé. '
+          'Ses cartes passent dans son vrac. Les onglets de même nom sont fusionnés. '
+          'Tu pourras revenir en arrière depuis Options.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Transformer')),
+        ],
+      ),
+    );
+    if (sure != true) return;
+    await ref.read(libraryProvider.notifier).replace(library.listsToOwners());
+    ref.read(shelfTabProvider.notifier).show(collectionTab);
+    messenger.showSnackBar(const SnackBar(content: Text('C’est fait : choisis le propriétaire en haut de l’accueil.')));
+  }
+
   Future<void> _undo(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     try {
@@ -116,6 +147,11 @@ class OptionsScreen extends ConsumerWidget {
                 ),
               ),
             OutlinedButton(onPressed: () => _editPerson(context, ref, null), child: const Text('Ajouter quelqu’un')),
+            if (library.lists.any((l) => !l.shelf))
+              TextButton(
+                onPressed: () => unawaited(_toOwners(context, ref)),
+                child: const Text('Transformer mes onglets en propriétaires'),
+              ),
           ]),
           section('Affichage', [
             Material(
@@ -148,7 +184,7 @@ class OptionsScreen extends ConsumerWidget {
             if (ref.read(filesProvider).hasUndo)
               TextButton(
                 onPressed: () => unawaited(_undo(context, ref)),
-                child: const Text('Annuler le dernier import ou la dernière restauration'),
+                child: const Text('Annuler le dernier import, la dernière restauration ou transformation'),
               ),
           ]),
           section('Catalogue de cartes', [

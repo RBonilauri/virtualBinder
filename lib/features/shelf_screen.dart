@@ -11,6 +11,7 @@ import 'package:virtualbinder/features/binder_form.dart';
 import 'package:virtualbinder/features/binder_screen.dart';
 import 'package:virtualbinder/features/import_screen.dart';
 import 'package:virtualbinder/features/options_screen.dart';
+import 'package:virtualbinder/features/sealed_view.dart';
 import 'package:virtualbinder/features/search_screen.dart';
 import 'package:virtualbinder/features/stats_screen.dart';
 import 'package:virtualbinder/features/wanted_screen.dart';
@@ -27,36 +28,44 @@ class ShelfScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final library = ref.watch(libraryProvider);
-    final person = library.person(ref.watch(currentPersonProvider));
+    final chosenPerson = ref.watch(currentPersonProvider);
+    // « Tout » : tous les propriétaires ensemble ; les ajouts vont au propriétaire du téléphone.
+    final all = chosenPerson == everyone && library.people.length > 1;
+    final person = all ? library.people.first : library.person(chosenPerson);
+    final owners = all ? {for (final p in library.people) p.id} : {person.id};
+    bool mine(Item i) => owners.contains(i.personId);
 
-    final lists = library.listsOf(person.id);
+    final lists = all ? const <CardList>[] : library.listsOf(person.id);
     final chosen = ref.watch(shelfTabProvider);
     // Un onglet supprimé, ou celui d'une autre personne : retour à la collection.
-    final tab = chosen == asideTab || lists.any((l) => l.id == chosen) ? chosen : collectionTab;
+    final tab = chosen == asideTab || chosen == sealedTab || lists.any((l) => l.id == chosen) ? chosen : collectionTab;
     final list = library.list(tab);
+    final sealed = tab == sealedTab;
     final flat = tab == asideTab || (list != null && !list.shelf);
     // Les classeurs de l'onglet : ceux de l'onglet-collection choisi, ou pour « Collection »
     // ceux qui ne sont dans aucun onglet-collection existant.
     final shelves = {
-      for (final l in lists)
+      for (final l in library.lists)
         if (l.shelf) l.id,
     };
-    final binders = library
-        .bindersOf(person.id)
+    final binders = library.binders
+        .where((b) => owners.contains(b.personId))
         .where((b) => list != null && list.shelf ? b.listId == tab : !shelves.contains(b.listId))
         .toList();
     final inBinders = {for (final b in binders) b.id};
     final items = switch (tab) {
-      _ when !flat => library.itemsOf(person.id).where((i) => i.binderIds.any(inBinders.contains)).toList(),
-      // Hors collection : ni dans un classeur, ni dans un onglet à soi.
-      asideTab => library.itemsOf(person.id).where((i) => i.binderIds.isEmpty && i.listIds.isEmpty).toList(),
-      _ => library.itemsInList(tab).where((i) => i.personId == person.id).toList(),
+      sealedTab => library.items.where((i) => mine(i) && i.isSealed).toList(),
+      // Vrac : ni dans un classeur, ni dans un onglet à soi, ni scellé.
+      asideTab =>
+        library.items.where((i) => mine(i) && !i.isSealed && i.binderIds.isEmpty && i.listIds.isEmpty).toList(),
+      _ when !flat => library.items.where((i) => mine(i) && i.binderIds.any(inBinders.contains)).toList(),
+      _ => library.itemsInList(tab).where(mine).toList(),
     };
     final prices = ref.watch(pricesProvider.select((s) => s.prices));
     final values = {for (final i in items) i.id: ?valueOf(i, prices[i.catalogId])};
     final owned = items.where((i) => i.status == Status.owned).toList();
     // Les doubles comptent : ce sont des cartes en main.
-    final count = owned.where((i) => !i.isObject).fold<int>(0, (n, i) => n + i.quantity);
+    final count = owned.where((i) => sealed ? i.isSealed : i.isCard).fold<int>(0, (n, i) => n + i.quantity);
     final worth = owned.fold<double>(0, (sum, i) => sum + (values[i.id] ?? 0) * i.quantity);
     final spent = Tally.of(items).spent;
     // L'écart ne compte que les cartes dont on connaît le prix payé et la valeur.
@@ -70,10 +79,12 @@ class ShelfScreen extends ConsumerWidget {
       floatingActionButton: empty
           ? null
           : FloatingActionButton.extended(
-              // Depuis « Hors collection », la carte n'entre dans aucun classeur ; depuis un
-              // onglet à soi, elle y entre d'office.
-              onPressed: () => push(context, AddScreen(personId: person.id, listId: flat ? list?.id : null)),
-              label: const Text('Ajouter une carte'),
+              // Depuis « Vrac », la carte n'entre dans aucun classeur ; depuis un onglet à soi,
+              // elle y entre d'office ; depuis « Scellé », c'est un produit.
+              onPressed: sealed
+                  ? () => editSealed(context, personId: person.id)
+                  : () => push(context, AddScreen(personId: person.id, listId: flat ? list?.id : null)),
+              label: Text(sealed ? 'Ajouter un produit' : 'Ajouter une carte'),
             ),
       body: SafeArea(
         bottom: false,
@@ -92,7 +103,15 @@ class ShelfScreen extends ConsumerWidget {
                           child: Text(
                             empty
                                 ? 'virtualBinder'
-                                : (list?.name ?? (tab == asideTab ? 'Hors collection' : 'Ma collection')),
+                                : [
+                                    if (library.people.length > 1) all ? 'Tout' : person.name,
+                                    list?.name ??
+                                        switch (tab) {
+                                          asideTab => 'Vrac',
+                                          sealedTab => 'Scellé',
+                                          _ => library.people.length > 1 ? 'Collection' : 'Ma collection',
+                                        },
+                                  ].join(' · '),
                             style: text.headlineSmall,
                           ),
                         ),
@@ -119,11 +138,12 @@ class ShelfScreen extends ConsumerWidget {
                         padding: const EdgeInsets.only(top: 10, right: 12),
                         child: _Summary(
                           count: count,
+                          unit: sealed ? 'produit' : 'carte',
                           spent: spent,
                           worth: values.isEmpty ? null : worth,
                           gained: known.isEmpty ? null : gained,
                           paidCards: known.fold<int>(0, (n, i) => n + i.quantity),
-                          onTap: () => push(context, StatsScreen(personId: person.id)),
+                          onTap: all ? null : () => push(context, StatsScreen(personId: person.id)),
                         ),
                       ),
                     if (ref.watch(saveFailedProvider))
@@ -143,10 +163,16 @@ class ShelfScreen extends ConsumerWidget {
                           for (final p in library.people)
                             Choice(
                               label: p.name,
-                              selected: p.id == person.id,
+                              selected: !all && p.id == person.id,
                               onPaper: true,
                               onTap: () => ref.read(currentPersonProvider.notifier).show(p.id),
                             ),
+                          Choice(
+                            label: 'Tout',
+                            selected: all,
+                            onPaper: true,
+                            onTap: () => ref.read(currentPersonProvider.notifier).show(everyone),
+                          ),
                         ],
                       ),
                     ],
@@ -154,7 +180,7 @@ class ShelfScreen extends ConsumerWidget {
                       const SizedBox(height: 18),
                       Padding(
                         padding: const EdgeInsets.only(right: 12),
-                        child: ShelfTabs(current: tab, lists: lists, personId: person.id),
+                        child: ShelfTabs(current: tab, lists: lists, personId: person.id, canAdd: !all),
                       ),
                     ],
                   ],
@@ -162,14 +188,16 @@ class ShelfScreen extends ConsumerWidget {
               ),
               if (empty)
                 const SliverFillRemaining(hasScrollBody: false, child: _Welcome())
+              else if (sealed)
+                SealedProducts(items: items)
               else if (flat)
                 AsideCards(
                   key: ValueKey(tab),
                   items: items,
                   values: values,
                   empty: list == null
-                      ? 'Ici vont les cartes que tu as sans les collectionner : sorties de booster, bonnes affaires… '
-                            'Ajoute-en une, ou retire une carte de ses classeurs depuis sa fiche.'
+                      ? 'Ici vont les cartes en vrac, que tu as sans les collectionner : sorties de booster, '
+                            'bonnes affaires… Ajoute-en une, ou retire une carte de ses classeurs depuis sa fiche.'
                       : 'Aucune carte dans « ${list.name} ». Ajoute-en une, ou coche cet onglet sur la fiche d’une carte.',
                 )
               else
@@ -188,6 +216,7 @@ class ShelfScreen extends ConsumerWidget {
 class _Summary extends StatelessWidget {
   const new({
     required this.count,
+    required this.unit,
     required this.spent,
     required this.worth,
     required this.gained,
@@ -196,6 +225,9 @@ class _Summary extends StatelessWidget {
   });
 
   final int count;
+
+  /// « carte » ou « produit » ; le pluriel est ajouté.
+  final String unit;
   final double spent;
 
   /// Valeur de revente du jour ; nulle quand aucune carte n'a de prix connu.
@@ -206,7 +238,7 @@ class _Summary extends StatelessWidget {
 
   /// Nombre de cartes dont l'écart est connu : seules celles au prix payé noté comptent.
   final int paidCards;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +274,7 @@ class _Summary extends StatelessWidget {
                   Text('$count', style: text.headlineMedium),
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
-                    child: Text(count == 1 ? 'carte' : 'cartes', style: text.bodyMedium!.copyWith(color: Sober.soft)),
+                    child: Text(count == 1 ? unit : '${unit}s', style: text.bodyMedium!.copyWith(color: Sober.soft)),
                   ),
                 ],
               ),

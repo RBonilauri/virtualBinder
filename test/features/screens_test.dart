@@ -87,7 +87,7 @@ void main() {
     expect(find.text('2,50\u00A0€'), findsNWidgets(2));
   });
 
-  testWidgets('une carte sans classeur est hors collection', (tester) async {
+  testWidgets('une carte sans classeur est en vrac', (tester) async {
     final library = sample();
     const pull = Item(id: '9', personId: 'moi', name: 'Dracaufeu ex', price: 12, quantity: 2);
     final app = await open(
@@ -98,7 +98,7 @@ void main() {
     // Sans prix Cardmarket, la revente vaut le prix payé.
     expect(find.text('0,45\u00A0€'), findsNWidgets(2));
     expect(find.text('Dracaufeu ex'), findsNothing);
-    await tapOn(tester, find.text('Hors collection').last);
+    await tapOn(tester, find.text('Vrac').last);
     expect(find.text('Dracaufeu ex'), findsOneWidget);
     expect(find.text('Komiya'), findsNothing);
     // Les doubles comptent dans le nombre de cartes et dans l'achat.
@@ -106,7 +106,7 @@ void main() {
     expect(find.text('cartes'), findsOneWidget);
     // Sans prix Cardmarket, la revente vaut le prix payé.
     expect(find.text('24\u00A0€'), findsNWidgets(2));
-    expect(find.text('Hors collection'), findsNWidgets(2));
+    expect(find.text('Moi · Vrac'), findsOneWidget);
     // Mêmes tris que dans un classeur.
     await tapOn(tester, find.byTooltip('Trier'));
     expect(find.text('Par date de sortie'), findsWidgets);
@@ -119,21 +119,17 @@ void main() {
     await tapOn(tester, find.text('Collection'));
     // Sans prix Cardmarket, la revente vaut le prix payé.
     expect(find.text('24,45\u00A0€'), findsNWidgets(2));
-    expect(find.text('Ma collection'), findsOneWidget);
+    expect(find.text('Moi · Collection'), findsOneWidget);
   });
 
   testWidgets('un onglet à soi : créé, rempli, et ses propres chiffres', (tester) async {
     final app = await open(tester, sample());
     await tapOn(tester, find.byTooltip('Nouvel onglet'));
     await tester.enterText(find.byType(TextField), 'À vendre');
-    // Le genre d'onglet est demandé avant de créer.
-    await tapOn(tester, find.text('Créer'));
-    expect(find.text('Choisis le genre d’onglet'), findsOneWidget);
-    await tapOn(tester, find.text('Des cartes à plat, comme « À vendre »'));
     await tapOn(tester, find.text('Créer'));
     final list = app.read(libraryProvider).lists.single;
     expect(list.name, 'À vendre');
-    expect(find.text('À vendre'), findsNWidgets(2));
+    expect(find.text('Moi · À vendre'), findsOneWidget);
     expect(find.textContaining('Aucune carte dans « À vendre »'), findsOneWidget);
     // Une carte de classeur peut aussi être dans l'onglet.
     app.read(libraryProvider.notifier).putItem(app.read(libraryProvider).item('1')!.copyWith(listIds: [list.id]));
@@ -143,7 +139,7 @@ void main() {
     expect(find.text('0,45\u00A0€'), findsNWidgets(2));
     // Une carte sans classeur rangée dans un onglet à soi n'est plus « hors collection ».
     app.read(libraryProvider.notifier).putItem(Item(id: '8', personId: 'moi', name: 'Zoroark', listIds: [list.id]));
-    await tapOn(tester, find.text('Hors collection'));
+    await tapOn(tester, find.text('Vrac'));
     expect(find.text('Zoroark'), findsNothing);
     await tapOn(tester, find.text('À vendre').last);
     expect(find.text('Zoroark'), findsOneWidget);
@@ -166,8 +162,39 @@ void main() {
     expect(find.text('Komiya'), findsNothing);
     expect(find.text('5\u00A0€'), findsNWidgets(2));
     // Une carte rangée dans un classeur d'onglet n'est pas hors collection.
-    await tapOn(tester, find.text('Hors collection'));
+    await tapOn(tester, find.text('Vrac'));
     expect(find.text('Zoroark'), findsNothing);
+  });
+
+  testWidgets('le scellé : ajouté, compté à part, estimé au prix payé', (tester) async {
+    final app = await open(tester, sample());
+    await tapOn(tester, find.text('Scellé'));
+    expect(find.textContaining('Ici vont tes produits scellés'), findsOneWidget);
+    await tapOn(tester, find.text('Ajouter un produit'));
+    await tapOn(tester, find.text('Enregistrer'));
+    expect(find.text('Choisis le genre de produit'), findsOneWidget);
+    await tapOn(tester, find.text('ETB'));
+    await tester.enterText(find.widgetWithText(TextField, 'Prix payé par produit, en euros (facultatif)'), '55');
+    await tapOn(tester, find.byTooltip('Un de plus'));
+    await tester.ensureVisible(find.text('Enregistrer'));
+    await tapOn(tester, find.text('Enregistrer'));
+    final etb = app.read(libraryProvider).items.singleWhere((i) => i.isSealed);
+    expect((etb.sealed, etb.quantity, etb.price, etb.name), ('ETB', 2, 55.0, 'ETB'));
+    // Deux produits, 110 € à l'achat, et autant à la revente faute de prix Cardmarket.
+    expect(find.text('produits'), findsOneWidget);
+    expect(find.text('110\u00A0€'), findsNWidgets(2));
+    // Le scellé ne compte ni dans la collection ni dans le vrac.
+    await tapOn(tester, find.text('Vrac'));
+    expect(find.text('ETB'), findsNothing);
+  });
+
+  testWidgets('la pastille Tout additionne les propriétaires', (tester) async {
+    await open(tester, sample());
+    await tapOn(tester, find.text('Tout'));
+    expect(find.text('Komiya'), findsOneWidget);
+    expect(find.text('Turbo'), findsOneWidget);
+    expect(find.text('2,95\u00A0€'), findsNWidgets(2));
+    expect(find.byTooltip('Nouvel onglet'), findsNothing);
   });
 
   testWidgets('filtrer ce qui manque dans un classeur', (tester) async {

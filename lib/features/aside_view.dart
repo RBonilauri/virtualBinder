@@ -22,7 +22,7 @@ enum _Sort {
   final String label;
 }
 
-/// Un onglet à plat : « Hors collection » (les cartes rangées dans aucun classeur) ou un
+/// Un onglet à plat : « Vrac » (les cartes rangées ni dans un classeur ni dans un onglet) ou un
 /// onglet créé par Pickles. Les cartes, les plus chères d'abord.
 class AsideCards extends ConsumerStatefulWidget {
   const new({required this.items, required this.values, required this.empty, super.key});
@@ -127,19 +127,27 @@ class _AsideCardsState extends ConsumerState<AsideCards> {
   }
 }
 
-/// Les onglets de l'accueil, juste au-dessus du contenu : Collection, Hors collection, puis
+/// Les onglets de l'accueil, juste au-dessus du contenu : Collection, Vrac, Scellé, puis
 /// ceux de Pickles. Un appui long sur l'un des siens le renomme ou le supprime ; « + » en
 /// crée un. Ils défilent de côté quand ils ne tiennent pas sur la largeur.
 class ShelfTabs extends ConsumerWidget {
-  const new({required this.current, required this.lists, required this.personId, super.key});
+  const new({required this.current, required this.lists, required this.personId, this.canAdd = true, super.key});
 
   final String current;
   final List<CardList> lists;
   final String personId;
 
+  /// Faux pour « Tout » : un onglet à soi appartient à un propriétaire.
+  final bool canAdd;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tabs = [(collectionTab, 'Collection'), (asideTab, 'Hors collection'), for (final l in lists) (l.id, l.name)];
+    final tabs = [
+      (collectionTab, 'Collection'),
+      (asideTab, 'Vrac'),
+      (sealedTab, 'Scellé'),
+      for (final l in lists) (l.id, l.name),
+    ];
     final style = Theme.of(context).textTheme.titleSmall!;
     return Container(
       padding: const EdgeInsets.all(3),
@@ -172,11 +180,12 @@ class ShelfTabs extends ConsumerWidget {
                   ),
                 ),
               ),
-            IconButton(
-              tooltip: 'Nouvel onglet',
-              icon: const Icon(Icons.add, color: Sober.soft),
-              onPressed: () => _create(context, ref),
-            ),
+            if (canAdd)
+              IconButton(
+                tooltip: 'Nouvel onglet',
+                icon: const Icon(Icons.add, color: Sober.soft),
+                onPressed: () => _create(context, ref),
+              ),
           ],
         ),
       ),
@@ -186,11 +195,13 @@ class ShelfTabs extends ConsumerWidget {
   Future<void> _create(BuildContext context, WidgetRef ref) async {
     final answer = await showDialog<({String name, bool shelf})>(
       context: context,
-      builder: (_) => const _NameDialog(title: 'Nouvel onglet', askKind: true),
+      builder: (_) => const _NameDialog(title: 'Nouvel onglet'),
     );
     final name = answer?.name.trim() ?? '';
     if (name.isEmpty) return;
-    final list = CardList(id: newId(), personId: personId, name: name, shelf: answer!.shelf);
+    // Un onglet à soi est une liste de cartes à plat ; les collections partagées sont des
+    // propriétaires (Options).
+    final list = CardList(id: newId(), personId: personId, name: name);
     ref.read(libraryProvider.notifier).putList(list);
     ref.read(shelfTabProvider.notifier).show(list.id);
   }
@@ -243,13 +254,10 @@ Future<String?> _askName(BuildContext context, {required String title, String in
 
 /// La fenêtre garde son champ jusqu'à sa disparition complète, animation comprise.
 class _NameDialog extends StatefulWidget {
-  const new({required this.title, this.initial = '', this.askKind = false});
+  const new({required this.title, this.initial = ''});
 
   final String title;
   final String initial;
-
-  /// À la création : collection à classeurs, ou cartes à plat comme « Hors collection » ?
-  final bool askKind;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
@@ -257,13 +265,8 @@ class _NameDialog extends StatefulWidget {
 
 class _NameDialogState extends State<_NameDialog> {
   late final _field = TextEditingController(text: widget.initial);
-  bool? _shelf;
-  bool _missingKind = false;
 
-  void _done() {
-    if (widget.askKind && _shelf == null) return setState(() => _missingKind = true);
-    Navigator.pop(context, (name: _field.text, shelf: _shelf ?? false));
-  }
+  void _done() => Navigator.pop(context, (name: _field.text, shelf: false));
 
   @override
   void dispose() {
@@ -274,43 +277,12 @@ class _NameDialogState extends State<_NameDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: Text(widget.title),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _field,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(labelText: 'Nom', hintText: 'Collection partagée, À vendre…'),
-            onSubmitted: (_) => _done(),
-          ),
-          if (widget.askKind) ...[
-            const SizedBox(height: 16),
-            for (final (shelf, title, detail) in const [
-              (true, 'Collection', 'Avec ses classeurs, comme une collection partagée'),
-              (false, 'Hors collection', 'Des cartes à plat, comme « À vendre »'),
-            ])
-              Semantics(
-                selected: _shelf == shelf,
-                inMutuallyExclusiveGroup: true,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(_shelf == shelf ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                  title: Text(title),
-                  subtitle: Text(detail),
-                  onTap: () => setState(() {
-                    _shelf = shelf;
-                    _missingKind = false;
-                  }),
-                ),
-              ),
-            if (_missingKind)
-              Text('Choisis le genre d’onglet', style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ],
-        ],
-      ),
+    content: TextField(
+      controller: _field,
+      autofocus: true,
+      textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(labelText: 'Nom', hintText: 'À vendre, Prêtées…'),
+      onSubmitted: (_) => _done(),
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),

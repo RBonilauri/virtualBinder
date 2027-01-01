@@ -84,7 +84,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Supprimer ${binder.name} ?'),
-        content: const Text('Les cartes restent dans ta collection, dans « Hors collection » si elles ne sont que là.'),
+        content: const Text('Les cartes restent dans ta collection, dans « Vrac » si elles ne sont que là.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Garder')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Supprimer')),
@@ -117,7 +117,7 @@ class _BinderScreenState extends ConsumerState<BinderScreen> {
     final color = binder == null ? Sober.soft : binderColor(binder.color).back;
     return Scaffold(
       appBar: AppBar(
-        title: Text(binder?.name ?? 'Hors collection'),
+        title: Text(binder?.name ?? 'Vrac'),
         actions: [
           IconButton(
             tooltip: ref.watch(columnsProvider) == 3 ? 'Cartes plus grandes' : 'Plus de cartes par ligne',

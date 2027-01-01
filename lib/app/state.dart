@@ -133,9 +133,15 @@ class CurrentPerson extends Notifier<String> {
   void show(String id) => state = id;
 }
 
-/// Les deux onglets fixes de l'accueil ; les autres portent l'identifiant d'une liste.
+/// Les onglets fixes de l'accueil ; les autres portent l'identifiant d'une liste.
 const collectionTab = 'collection';
+
+/// « Vrac » : les cartes rangées ni dans un classeur ni dans un onglet à soi.
 const asideTab = 'hors-collection';
+const sealedTab = 'scelle';
+
+/// La pastille « Tout » : tous les propriétaires ensemble.
+const everyone = 'tout';
 
 /// L'onglet affiché sur l'écran d'accueil.
 final shelfTabProvider = NotifierProvider<ShelfTabNotifier, String>(ShelfTabNotifier.new);

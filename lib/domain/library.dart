@@ -115,7 +115,7 @@ class Binder {
 
 /// Un onglet de l'accueil créé par Pickles. Deux genres : une collection à classeurs, comme
 /// l'onglet « Collection » (une collection partagée avec d'autres…), quand [shelf] ; sinon
-/// une liste de cartes à plat, comme « Hors collection » (« À vendre », « Prêtées »…), où une
+/// une liste de cartes à plat, comme « Vrac » (« À vendre », « Prêtées »…), où une
 /// carte entre par une étiquette et garde ses classeurs.
 class CardList {
   const new({required this.id, required this.personId, required this.name, this.shelf = false});
@@ -137,7 +137,11 @@ class CardList {
   Map<String, dynamic> toJson() => {'id': id, 'person': personId, 'name': name, if (shelf) 'kind': 'classeurs'};
 }
 
-/// Une carte, ou un objet (carte postale, peluche…) quand [objectType] est rempli.
+/// Les genres de produits scellés, dans l'ordre où l'app les propose.
+const sealedKinds = ['Booster', 'ETB', 'Mini tin', 'Tin', 'Coffret', 'Display', 'Blister', 'Autre'];
+
+/// Une carte, un objet (carte postale, peluche…) quand [objectType] est rempli, ou un produit
+/// scellé quand [sealed] l'est.
 class Item {
   const new({
     required this.id,
@@ -160,6 +164,7 @@ class Item {
     this.originDetail = '',
     this.note = '',
     this.objectType = '',
+    this.sealed = '',
     this.addedAt,
   });
 
@@ -184,6 +189,7 @@ class Item {
     originDetail: j['originDetail'] as String? ?? '',
     note: j['note'] as String? ?? '',
     objectType: j['object'] as String? ?? '',
+    sealed: j['sealed'] as String? ?? '',
     addedAt: DateTime.tryParse(j['addedAt'] as String? ?? ''),
   );
 
@@ -217,6 +223,15 @@ class Item {
 
   bool get isObject => objectType.isNotEmpty;
 
+  /// Rempli pour un produit scellé : son genre (« ETB », « Booster »…, voir [sealedKinds]).
+  /// [name] dit alors le produit, [setName] son extension.
+  final String sealed;
+
+  bool get isSealed => sealed.isNotEmpty;
+
+  /// Une vraie carte : ni objet, ni produit scellé.
+  bool get isCard => !isObject && !isSealed;
+
   /// L'identifiant sans la langue : FR et EN d'une même carte partagent l'illustration.
   String? get artworkId => catalogId?.substring(catalogId!.indexOf(':') + 1);
 
@@ -246,6 +261,7 @@ class Item {
     String? originDetail,
     String? note,
     String? objectType,
+    String? sealed,
   }) => Item(
     id: id,
     personId: personId ?? this.personId,
@@ -267,6 +283,7 @@ class Item {
     originDetail: originDetail ?? this.originDetail,
     note: note ?? this.note,
     objectType: objectType ?? this.objectType,
+    sealed: sealed ?? this.sealed,
     addedAt: addedAt,
   );
 
@@ -291,6 +308,7 @@ class Item {
     if (originDetail.isNotEmpty) 'originDetail': originDetail,
     if (note.isNotEmpty) 'note': note,
     if (objectType.isNotEmpty) 'object': objectType,
+    if (sealed.isNotEmpty) 'sealed': sealed,
     if (addedAt != null) 'addedAt': addedAt!.toIso8601String(),
   };
 }
@@ -351,7 +369,7 @@ class Library {
     }
   }
 
-  static const format = 3;
+  static const format = 4;
 
   final List<Person> people;
   final List<Binder> binders;
@@ -428,6 +446,41 @@ class Library {
       for (final i in items) i.listIds.contains(id) ? i.copyWith(listIds: i.listIds.where((l) => l != id).toList()) : i,
     ],
   );
+
+  /// Transforme les onglets à plat en propriétaires (collections partagées RY, RL…) : un
+  /// propriétaire par nom d'onglet, les onglets de même nom fusionnés, un propriétaire
+  /// existant de ce nom repris. Les cartes d'un onglet passent à son propriétaire, dans son
+  /// vrac : elles sortent des classeurs qui ne sont pas à lui. Rien n'est perdu.
+  Library listsToOwners() {
+    final flat = lists.where((l) => !l.shelf).toList();
+    if (flat.isEmpty) return this;
+    final owners = [...people];
+    final ownerOf = <String, String>{};
+    for (final l in flat) {
+      final name = l.name.trim();
+      var owner = owners.firstWhereOrNull((p) => p.name.trim().toLowerCase() == name.toLowerCase());
+      if (owner == null) {
+        owner = Person(id: newId(), name: name);
+        owners.add(owner);
+      }
+      ownerOf[l.id] = owner.id;
+    }
+    return copyWith(
+      people: owners,
+      lists: lists.where((l) => l.shelf).toList(),
+      items: [
+        for (final i in items)
+          if (i.listIds.firstWhereOrNull(ownerOf.containsKey) case final from?)
+            i.copyWith(
+              personId: ownerOf[from],
+              listIds: i.listIds.where((id) => !ownerOf.containsKey(id)).toList(),
+              binderIds: i.binderIds.where((b) => binder(b)?.personId == ownerOf[from]).toList(),
+            )
+          else
+            i,
+      ],
+    );
+  }
 
   Library putPerson(Person person) => copyWith(people: _put(people, person, (p) => p.id == person.id));
 

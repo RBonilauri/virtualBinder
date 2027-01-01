@@ -37,7 +37,7 @@ class StatsScreen extends ConsumerWidget {
     final catalog = ref.watch(catalogProvider);
     final prices = ref.watch(pricesProvider);
     final mine = library.itemsOf(personId).where((i) => i.status == Status.owned).toList();
-    final cards = mine.where((i) => !i.isObject).toList();
+    final cards = mine.where((i) => i.isCard).toList();
     final priced = mine.where((i) => i.price != null).toList();
     final spent = Tally.of(mine).spent;
     var value = 0.0;

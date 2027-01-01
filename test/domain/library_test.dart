@@ -65,6 +65,35 @@ void main() {
     expect(removed.items.length, tagged.items.length);
   });
 
+  test('des onglets deviennent des propriétaires, sans perdre de carte', () {
+    final before = library
+        .putList(const CardList(id: 'a', personId: 'moi', name: 'RY'))
+        .putList(const CardList(id: 'b', personId: 'moi', name: 'RY '))
+        .putList(const CardList(id: 'c', personId: 'moi', name: 'À vendre'))
+        .putItem(library.item('1')!.copyWith(listIds: ['a']))
+        .putItem(const Item(id: 'z', personId: 'moi', name: 'Zoroark', listIds: ['b']));
+    final after = before.listsToOwners();
+    final ry = after.people.where((p) => p.name == 'RY').single;
+    expect(after.lists, isEmpty);
+    expect(after.items.length, before.items.length);
+    expect(after.item('z')!.personId, ry.id);
+    // Sortie du classeur qui n'est pas à RY, elle passe dans son vrac.
+    expect(after.item('1')!.personId, ry.id);
+    expect(after.item('1')!.binderIds, isEmpty);
+    expect(after.people.where((p) => p.name == 'À vendre'), hasLength(1));
+    // Un propriétaire existant de ce nom est repris.
+    final again = before.putPerson(const Person(id: 'ry', name: 'RY')).listsToOwners();
+    expect(again.item('z')!.personId, 'ry');
+    expect(again.people.where((p) => p.name == 'RY'), hasLength(1));
+  });
+
+  test('un produit scellé : aller-retour, ni carte ni objet', () {
+    const etb = Item(id: 's', personId: 'moi', name: 'ETB 151', sealed: 'ETB', setName: '151', price: 60);
+    expect((etb.isSealed, etb.isCard, etb.isObject), (true, false, false));
+    final back = Item.fromJson(jsonDecode(jsonEncode(etb.toJson())) as Map<String, dynamic>);
+    expect((back.sealed, back.setName, back.price), ('ETB', '151', 60.0));
+  });
+
   test('le panier ne compte ni comme possédé ni comme dépensé', () {
     final tally = Tally.of(library.itemsIn('a'));
     expect((tally.owned, tally.total, tally.spent), (1, 2, 4.0));
