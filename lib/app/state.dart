@@ -332,6 +332,24 @@ class SealedCatalogNotifier extends Notifier<Map<String, List<SealedProduct>>> {
   }
 }
 
+/// Noms français des Pokémon vers l'anglais, pour chercher le scellé Cardmarket en français.
+final frenchWordsProvider = Provider<Map<String, String>>((ref) {
+  final catalog = ref.watch(catalogProvider);
+  return frenchWords(catalog.langs['fr']?.cards ?? const [], catalog.langs['en']?.cards ?? const []);
+});
+
+/// Set du catalogue vers ses noms français et anglais, pour chercher le scellé par extension.
+final setNamesProvider = Provider<Map<String, String>>((ref) {
+  final catalog = ref.watch(catalogProvider);
+  final names = <String, String>{};
+  for (final lang in ['fr', 'en']) {
+    for (final s in catalog.langs[lang]?.sets ?? const <CatalogSet>[]) {
+      names[s.id] = [names[s.id], s.name].nonNulls.join(' ');
+    }
+  }
+  return names;
+});
+
 /// Nom d'extension (français ou anglais, sans accents ni casse) vers set du catalogue.
 Map<String, String> setIdByName(Catalog catalog) => {
   for (final lang in ['en', 'fr'])

@@ -138,7 +138,7 @@ class CardList {
 }
 
 /// Les genres de produits scellés, dans l'ordre où l'app les propose.
-const sealedKinds = ['Booster', 'ETB', 'Mini tin', 'Tin', 'Coffret', 'Display', 'Blister', 'Autre'];
+const sealedKinds = ['Booster', 'ETB', 'Mini tin', 'Tin', 'Coffret', 'Collection', 'Display', 'Blister', 'Autre'];
 
 /// Une carte, un objet (carte postale, peluche…) quand [objectType] est rempli, ou un produit
 /// scellé quand [sealed] l'est.

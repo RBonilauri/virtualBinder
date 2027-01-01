@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -186,6 +187,53 @@ void main() {
     // Le scellé ne compte ni dans la collection ni dans le vrac.
     await tapOn(tester, find.text('Vrac'));
     expect(find.text('ETB'), findsNothing);
+  });
+
+  testWidgets('le scellé se cherche sur Cardmarket, même hors extension et en français', (tester) async {
+    final published = gzip.encode(
+      utf8.encode(
+        jsonEncode({
+          'date': '2027-01-01',
+          'sets': {
+            '': [
+              [7, 'Chandelure ex Premium Collection', 'Box Set'],
+            ],
+            'xy11': [
+              [8, 'Steam Siege Elite Trainer Box', 'Elite Trainer Boxes'],
+              [9, 'Steam Siege Booster', 'Booster'],
+            ],
+          },
+        }),
+      ),
+    );
+    final app = await open(
+      tester,
+      sample(),
+      client: MockClient(
+        (request) async =>
+            request.url.path.endsWith('scelle.json.gz') ? http.Response.bytes(published, 200) : http.Response('', 404),
+      ),
+    );
+    await tester.runAsync(() => app.read(sealedCatalogProvider.notifier).load());
+    await tapOn(tester, find.text('Scellé'));
+    Future<Item> add(String query, String product) async {
+      await tapOn(tester, find.text('Ajouter un produit'));
+      await tester.enterText(find.widgetWithText(TextField, 'Chercher sur Cardmarket'), query);
+      await tester.pumpAndSettle();
+      await tapOn(tester, find.text(product));
+      await tester.ensureVisible(find.text('Enregistrer'));
+      await tapOn(tester, find.text('Enregistrer'));
+      return app.read(libraryProvider).items.lastWhere((i) => i.isSealed);
+    }
+
+    // « Lugulabre » trouve Chandelure grâce aux cartes du catalogue.
+    final box = await add('lugulabre', 'Chandelure ex Premium Collection');
+    expect(
+      (box.sealed, box.catalogId, box.name, box.setName),
+      ('Collection', 'cm:7', 'Chandelure ex Premium Collection', ''),
+    );
+    final etb = await add('etb offensive vapeur', 'Steam Siege Elite Trainer Box');
+    expect((etb.sealed, etb.catalogId, etb.setName), ('ETB', 'cm:8', 'Offensive Vapeur'));
   });
 
   testWidgets('les rangées prennent toute la largeur sans couper de mot, même en grand texte', (tester) async {

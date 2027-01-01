@@ -122,6 +122,7 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
   late final _price = TextEditingController(
     text: widget.item?.price == null ? '' : euros(widget.item!.price!).replaceAll('\u00A0€', ''),
   );
+  late final _search = TextEditingController();
   late int _quantity = widget.item?.quantity ?? 1;
   late Origin _origin = widget.item?.origin ?? Origin.unknown;
 
@@ -142,10 +143,26 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
     if (_product == null || !candidates.any((p) => p.id == _product)) _product = obvious(candidates)?.id;
   }
 
+  /// Un produit choisi dans la recherche : genre, extension et fiche suivent.
+  void _pick(SealedHit hit) => setState(() {
+    _kind = kindOf(hit.product);
+    if (hit.setId.isNotEmpty) _set = _frenchSetName(hit.setId) ?? _set;
+    _product = hit.product.id;
+    _error = null;
+    _search.clear();
+    FocusScope.of(context).unfocus();
+  });
+
+  String? _frenchSetName(String setId) {
+    final sets = ref.read(catalogProvider).langs['fr']?.sets ?? const <CatalogSet>[];
+    return sets.where((s) => s.id == setId).firstOrNull?.name;
+  }
+
   @override
   void dispose() {
     _name.dispose();
     _price.dispose();
+    _search.dispose();
     super.dispose();
   }
 
@@ -154,7 +171,10 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
     final price = _price.text.trim().isEmpty ? null : parsePrice(_price.text);
     if (_price.text.trim().isNotEmpty && price == null) return setState(() => _error = 'Prix illisible');
     final set = _set.trim();
-    final name = _name.text.trim().isEmpty ? [_kind, if (set.isNotEmpty) set].join(' ') : _name.text.trim();
+    final chosen = _product == null ? null : sealedById(ref.read(sealedCatalogProvider), _product!);
+    final name = _name.text.trim().isNotEmpty
+        ? _name.text.trim()
+        : chosen?.product.name ?? [_kind, if (set.isNotEmpty) set].join(' ');
     final base =
         widget.item ??
         Item(
@@ -193,6 +213,23 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
     final text = Theme.of(context).textTheme;
     final sets = <String>{for (final s in ref.watch(catalogProvider).langs['fr']?.sets ?? const <CatalogSet>[]) s.name}
         .toList();
+    final catalog = ref.watch(sealedCatalogProvider);
+    final setNames = ref.watch(setNamesProvider);
+    final prices = ref.watch(pricesProvider.select((s) => s.prices));
+    final hits = searchSealed(
+      catalog,
+      _search.text,
+      words: ref.watch(frenchWordsProvider),
+      setNames: setNames,
+      limit: 8,
+    );
+    final candidates = _candidates;
+    final chosen = _product == null ? null : sealedById(catalog, _product!);
+    final shown = [
+      if (chosen != null && !candidates.any((p) => p.id == chosen.product.id)) chosen.product,
+      ...candidates.take(12),
+    ];
+    final soft = text.bodySmall!.copyWith(color: Sober.soft);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(Sober.gutter, 0, Sober.gutter, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
@@ -200,6 +237,39 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
         spacing: 18,
         children: [
           Text(widget.item == null ? 'Nouveau produit scellé' : 'Modifier le produit', style: text.headlineSmall),
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              labelText: 'Chercher sur Cardmarket',
+              hintText: 'first partner, dracaufeu, règne delta…',
+              prefixIcon: const Icon(Icons.search),
+              helperText: catalog.isEmpty
+                  ? 'Produits Cardmarket pas encore chargés : tire l’accueil vers le bas'
+                  : null,
+            ),
+          ),
+          if (_search.text.trim().isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (hits.isEmpty) Text('Aucun produit Cardmarket ne correspond', style: soft),
+                for (final hit in hits)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(hit.product.name),
+                    subtitle: Text(
+                      [
+                        kindOf(hit.product),
+                        ?_frenchSetName(hit.setId),
+                        if (prices['cm:${hit.product.id}']?.normal case final price?) euros(price),
+                      ].join(' · '),
+                    ),
+                    onTap: () => _pick(hit),
+                  ),
+              ],
+            ),
           ChoiceGroup<String>(
             title: 'Quel produit ?',
             values: sealedKinds,
@@ -231,13 +301,13 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
               decoration: const InputDecoration(labelText: 'Extension (facultatif)'),
             ),
           ),
-          if (_candidates case final candidates when candidates.isNotEmpty)
+          if (shown.isNotEmpty)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Produit sur Cardmarket', style: text.titleMedium),
-                Text('Pour estimer la revente', style: text.bodySmall!.copyWith(color: Sober.soft)),
-                for (final p in [...candidates.take(12), null])
+                Text('Pour estimer la revente', style: soft),
+                for (final p in [...shown, null])
                   Semantics(
                     selected: _product == p?.id,
                     inMutuallyExclusiveGroup: true,
@@ -255,7 +325,7 @@ class _SealedFormState extends ConsumerState<_SealedForm> {
             textCapitalization: TextCapitalization.sentences,
             decoration: const InputDecoration(
               labelText: 'Nom (facultatif)',
-              helperText: 'Sinon : le genre et l’extension',
+              helperText: 'Sinon : le nom Cardmarket, ou le genre et l’extension',
             ),
           ),
           Row(

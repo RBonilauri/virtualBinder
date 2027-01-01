@@ -209,7 +209,8 @@ def price_table(links, guide):
 def sealed_catalogue(cards, links, products, sealed, guide):
     """Les produits scellés Cardmarket rangés par set TCGdex : {set: [[fiche, nom, genre]]},
     et leurs prix {"cm:fiche": [prix, None]}. L'extension Cardmarket d'un set est celle de
-    la plupart de ses cartes reliées."""
+    la plupart de ses cartes reliées. Les produits d'aucun set (coffrets, collections, tins
+    que Cardmarket range dans des extensions fourre-tout) vont sous la clé "" ."""
     votes = {}
     for card in cards:
         product = products.get(links.get(card[0]))
@@ -219,9 +220,7 @@ def sealed_catalogue(cards, links, products, sealed, guide):
     set_of = {expansion: max(sets, key=sets.get) for expansion, sets in votes.items()}
     by_set, rows = {}, {}
     for p in sorted(sealed.values(), key=lambda p: p["idProduct"]):
-        set_id = set_of.get(p["idExpansion"])
-        if set_id is None:
-            continue
+        set_id = set_of.get(p["idExpansion"], "")
         kind = (p.get("categoryName") or "").replace("Pokémon ", "")
         by_set.setdefault(set_id, []).append([p["idProduct"], p["name"], kind])
         price = robust(guide.get(p["idProduct"]) or {})

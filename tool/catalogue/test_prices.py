@@ -129,12 +129,15 @@ class SealedTest(unittest.TestCase):
         sealed = {
             9: {"idProduct": 9, "name": "BREAKpoint Elite Trainer Box", "idExpansion": 1687, "categoryName": "Pokémon Elite Trainer Boxes"},
             8: {"idProduct": 8, "name": "BREAKpoint Booster", "idExpansion": 1687, "categoryName": "Pokémon Booster"},
-            7: {"idProduct": 7, "name": "Elsewhere Booster", "idExpansion": 99, "categoryName": "Pokémon Booster"},
+            7: {"idProduct": 7, "name": "Pokémon Day 2026 Collection", "idExpansion": 99, "categoryName": "Pokémon Box Set"},
         }
-        guide = {9: {"trend": 80, "avg": 90, "avg7": 85}}
+        guide = {9: {"trend": 80, "avg": 90, "avg7": 85}, 7: {"trend": 23, "avg": 24, "avg7": 23}}
         by_set, rows = prices.sealed_catalogue(cards, {"xy9-26": 100}, PRODUCTS, sealed, guide)
-        self.assertEqual(by_set, {"xy9": [[8, "BREAKpoint Booster", "Booster"], [9, "BREAKpoint Elite Trainer Box", "Elite Trainer Boxes"]]})
-        self.assertEqual(rows, {"cm:9": [85, None]})
+        self.assertEqual(by_set, {
+            "": [[7, "Pokémon Day 2026 Collection", "Box Set"]],
+            "xy9": [[8, "BREAKpoint Booster", "Booster"], [9, "BREAKpoint Elite Trainer Box", "Elite Trainer Boxes"]],
+        })
+        self.assertEqual(rows, {"cm:7": [23, None], "cm:9": [85, None]})
 
 
 if __name__ == "__main__":

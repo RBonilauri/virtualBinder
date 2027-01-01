@@ -1,4 +1,4 @@
-# virtualBinder — feuille de route (au 2026-12-31)
+# virtualBinder — feuille de route (au 2027-01-01)
 
 ## Livré
 - 1.1.0 : valeur du jour (Cardmarket via TCGdex) selon l'état, prix relevés seuls chaque jour, tirer pour rafraîchir, plus-value dans les stats.
@@ -23,6 +23,7 @@
 - 1.10.1 : rangées des propriétaires et des volets sur toute la largeur (défilent de côté si elles ne tiennent pas).
 - 1.11.0 : prix Cardmarket du scellé (5 316 produits publiés chaque nuit) ; ETB, boosters et displays reliés d'office quand le produit est évident, choix dans le formulaire sinon.
 - 1.11.1 : rangées sans mot coupé (« Tou t », « Collectio n ») : largeur de chaque bouton selon son texte.
+- 1.12.0 : scellé cherché dans tout Cardmarket (environ 5 300 produits), même hors extension (First Partner, Jour Pokémon, Ultra-Premium, boîtes Pokémon Center), noms français des Pokémon compris ; genre « Collection » ; genre, extension et fiche remplis d'après le produit choisi.
 
 ## Règles de prix
 | Version | Prix Cardmarket |
