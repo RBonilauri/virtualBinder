@@ -188,14 +188,20 @@ void main() {
     expect(find.text('ETB'), findsNothing);
   });
 
-  testWidgets('les rangées de propriétaires et de volets prennent toute la largeur', (tester) async {
+  testWidgets('les rangées prennent toute la largeur sans couper de mot, même en grand texte', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester, sample());
+    double height(String label) => tester.getSize(find.text(label)).height;
     double width(String label) =>
         tester.getSize(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first).width;
-    // Parts égales, bien plus larges que le texte.
-    expect(width('Vrac'), closeTo(width('Scellé'), 1));
-    expect(width('Vrac'), greaterThan(tester.getSize(find.text('Vrac')).width + 40));
-    expect(width('Moi'), closeTo(width('Tout'), 1));
+    // Chaque texte tient sur une ligne, dans un bouton plus large que lui.
+    for (final label in ['Collection', 'Vrac', 'Scellé', 'Moi', 'Mon frère', 'Tout']) {
+      expect(height(label), closeTo(height('Vrac'), 1), reason: label);
+      expect(width(label), greaterThan(tester.getSize(find.text(label)).width + 20), reason: label);
+    }
+    // Un texte plus long, un bouton plus large.
+    expect(width('Collection'), greaterThan(width('Vrac')));
   });
 
   testWidgets('la pastille Tout additionne les propriétaires', (tester) async {

@@ -36,6 +36,8 @@ class Choice extends StatelessWidget {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
+                maxLines: 1,
+                softWrap: false,
                 style: Theme.of(context).textTheme.labelLarge!.copyWith(color: selected ? Sober.white : Sober.ink),
               ),
             ),

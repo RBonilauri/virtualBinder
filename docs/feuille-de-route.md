@@ -22,6 +22,7 @@
 - 1.10.0 : propriétaires (Moi, RY, RL, RV…) avec chacun Collection, Vrac (ex Hors collection) et Scellé ; pastille « Tout » ; onglets transformables en propriétaires depuis Options.
 - 1.10.1 : rangées des propriétaires et des volets sur toute la largeur (défilent de côté si elles ne tiennent pas).
 - 1.11.0 : prix Cardmarket du scellé (5 316 produits publiés chaque nuit) ; ETB, boosters et displays reliés d'office quand le produit est évident, choix dans le formulaire sinon.
+- 1.11.1 : rangées sans mot coupé (« Tou t », « Collectio n ») : largeur de chaque bouton selon son texte.
 
 ## Règles de prix
 | Version | Prix Cardmarket |

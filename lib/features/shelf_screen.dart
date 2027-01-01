@@ -162,6 +162,8 @@ class ShelfScreen extends ConsumerWidget {
                         child: FillRow(
                           labels: [for (final p in library.people) p.name, 'Tout'],
                           spacing: 8,
+                          padding: 30,
+                          style: text.labelLarge,
                           builder: (i) => i < library.people.length
                               ? Choice(
                                   label: library.people[i].name,

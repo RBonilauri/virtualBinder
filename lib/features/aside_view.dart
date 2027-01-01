@@ -155,6 +155,8 @@ class ShelfTabs extends ConsumerWidget {
       decoration: const BoxDecoration(color: Sober.chip, borderRadius: Sober.radius),
       child: FillRow(
         labels: [for (final (_, label) in tabs) label],
+        padding: 34,
+        style: style,
         builder: (i) {
           final (id, label) = tabs[i];
           return Semantics(
@@ -173,7 +175,12 @@ class ShelfTabs extends ConsumerWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Center(
                       widthFactor: 1,
-                      child: Text(label, style: style.copyWith(color: current == id ? Sober.ink : Sober.soft)),
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: style.copyWith(color: current == id ? Sober.ink : Sober.soft),
+                      ),
                     ),
                   ),
                 ),
