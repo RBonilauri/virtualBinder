@@ -1,0 +1,36 @@
+{
+ "format": 1,
+ "langs": {
+  "fr": {
+   "cards": 22349,
+   "sets": 203,
+   "illustrated": 21678,
+   "sha256": "eddadde0792aeceb3260eae8e75fb82ff382feaf8620e94198edd596168de9d2"
+  },
+  "en": {
+   "cards": 23919,
+   "sets": 221,
+   "illustrated": 23207,
+   "sha256": "8a0487b9c81351851904ad692695340049b06d606187481539b4bd7648654746"
+  },
+  "ja": {
+   "cards": 13361,
+   "sets": 204,
+   "illustrated": 11141,
+   "sha256": "538e466e58c71a4b5aa96f152e5ac3b198a88941128b6dfe5a09dfc8b0f469fd"
+  },
+  "id": {
+   "cards": 2788,
+   "sets": 70,
+   "illustrated": 2754,
+   "sha256": "67ab927c8c0a16aa26a774bcbded1918dbd5c4b5b7b4778873938abe871d35e8"
+  },
+  "th": {
+   "cards": 2921,
+   "sets": 72,
+   "illustrated": 2892,
+   "sha256": "168425055bf314363370adab53430e479de38d74e59dcf05e30455b6f47dc5cc"
+  }
+ },
+ "updated": "2027-01-02T09:21:08Z"
+}
